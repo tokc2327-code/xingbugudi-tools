@@ -220,7 +220,7 @@ target=Image.open(root/'receipt.png').convert('L')
 reward_title=Image.open(root/'reward.png').convert('L')
 continue_text=Image.open(root/'continue.png').convert('L')
 drink=Image.open(root/'drink.png').convert('RGB')
-soup_icons=[Image.open(root/name).convert('RGB') for name in ('soup-normal.png','soup-gold.png')]
+soup_icons=[Image.open(root/name).convert('RGB') for name in ('soup-normal.png','soup-gold.png','soup-purple.png')]
 
 def soup_row(a):
     # Accept only a complete five-item row; its order can vary.
@@ -256,6 +256,11 @@ def check_materials(h,im,auto_replace):
     return ready(im) and allowed(im)
 
 fish_special=Image.open(root/'fish-special.png').convert('L')
+pot=Image.open(root/'gold-pot.png').convert('L')
+def golden_pot(im):
+    a=im.crop((80,50,833,320)).resize(pot.size).convert('L')
+    return all(matches(a.crop(box),pot.crop(box)) for box in ((0,0,154,26),(0,54,222,80)))
+
 def soup_special(im):
     a=im.crop((77,60,527,307)).resize(fish_special.size).convert('L')
     return all(matches(a.crop(box),fish_special.crop(box)) for box in ((0,0,100,22),(0,54,135,74)))
@@ -335,7 +340,7 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
             count=0
             cooking=False
         if cooking:
-            if soup and soup_special(im):
+            if soup and (golden_pot(im) or soup_special(im)):
                 if not click(h,x+1340,y+1320):return
                 print('时鱼汤特殊结算，等待奖励')
                 time.sleep(2)

@@ -217,3 +217,18 @@ t.frame=lambda h:(0,0,next(frames))
 t.main(2,soup=True)
 assert [c.args for c in t.click.call_args_list]==[(7,2300,1495),(7,1280,1475)]*2
 print('Mixed gold soup PASS')
+
+pot_scene, mixed_row=[Image.open(t.root/f'test-pot{i}.png').convert('RGB').resize(soup.size) for i in (0,1)]
+assert not t.golden_pot(soup) and not t.golden_pot(mixed_row)
+for width,height in SIZES:
+    view=View(0,0,width,height)
+    assert t.golden_pot(simulate(pot_scene))
+    assert t.reward(simulate(mixed_row,True),True)
+assert t.soup_row(mixed_row.resize((768,480)))
+t.time.monotonic.side_effect=iter(range(100))
+t.click=Mock(return_value=True)
+frames=iter([soup,pot_scene,mixed_row,soup,soup,receipt,soup])
+t.frame=lambda h:(0,0,next(frames))
+t.main(2,soup=True)
+assert [c.args[1:] for c in t.click.call_args_list]==[(2300,1495),(1340,1320),(1280,1475),(2300,1495),(1280,1475)]
+print('Live golden pot replay PASS')
