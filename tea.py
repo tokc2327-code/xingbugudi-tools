@@ -132,8 +132,9 @@ def select_tea(h,x,y,im,soup=False):
     icon=bowl if soup else cup
 
     switched=selected=False
-    scrolls=0
-    for _ in range(12):
+    direction=1
+    previous=None
+    for _ in range(48):
         if down(120) or u.GetForegroundWindow()!=h or im.size!=(2560,1600): return False
         if selected_screen(im): return True
         tab=category(im)
@@ -146,12 +147,17 @@ def select_tea(h,x,y,im,soup=False):
             if not click(h,x+pos[0],y+pos[1]): return False
             selected=True
         else:
-            if scrolls>=8: return False
+            grid=im.crop((89,208,821,1380)).convert('RGB').resize((90,144))
+            if previous is not None and error(grid,previous)<2:
+                if direction<0:return False
+                direction=-1
+            previous=grid
             p=w.POINT(x+430,y+720)
             if u.GetAncestor(u.WindowFromPoint(p),2)!=h or not u.SetCursorPos(p.x,p.y): return False
             if down(120) or u.GetForegroundWindow()!=h: return False
-            u.mouse_event(2048,0,0,600,0)
-            scrolls+=1
+            time.sleep(.12)
+            if down(120) or u.GetForegroundWindow()!=h:return False
+            u.mouse_event(2048,0,0,360*direction,0)
         for _ in range(10):
             time.sleep(.08)
             if down(120) or u.GetForegroundWindow()!=h: return False
@@ -333,5 +339,3 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
 
 if __name__=='__main__':
     main()
-
-

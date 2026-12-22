@@ -152,3 +152,15 @@ print('Soup cycle PASS')
 special=t.Image.new('RGB',screen.size)
 special.paste(t.fish_special.resize((450,247)),(77,60))
 assert t.soup_special(special) and not t.soup_special(soup)
+# Start at top, reverse the scroll and locate the soup in row two.
+moved=menu(0)
+moved.paste(t.bowl.resize((120,112)),(132,568))
+t.u=Mock()
+t.u.GetForegroundWindow.return_value=t.u.GetAncestor.return_value=7
+t.click=Mock(return_value=True)
+seq=iter([menu(0),moved,soup])
+t.frame=lambda h:(0,0,next(seq))
+assert t.select_tea(7,0,0,menu(0),soup=True)
+assert [a.args[3] for a in t.u.mouse_event.call_args_list]==[360,-360]
+assert t.click.call_count==1 and abs(t.click.call_args.args[2]-624)<=4
+print('Bidirectional search PASS')
