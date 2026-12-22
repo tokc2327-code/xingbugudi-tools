@@ -8,3 +8,23 @@ dist/
 *.tmp
 *.log
 *.zip
+# ---- 发布归档（release-archive skill）----
+# 二进制发布包、分享包与历史构建只保存在本机，不进入 Git
+releases/**/deliverables/*
+releases/**/share/*.zip
+archive/**/*.zip
+archive/**/*.7z
+archive/**/*.tar
+archive/**/*.wav
+
+# 保留目录占位与说明文件
+!releases/**/deliverables/.gitkeep
+!releases/**/share/.gitkeep
+!archive/**/README.md
+
+# 构建输出目录（按项目实际情况调整）
+dist/
+
+# 上传令牌与凭据，永不提交
+tools/.github-token
+tools/.github-token.txt

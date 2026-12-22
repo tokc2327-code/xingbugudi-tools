@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "tag": "v1.0.0",
+  "version": "1.0.0",
+  "displayName": "云果烹饪助手 v1.0.0 · Windows x64",
+  "status": "confirmed",
+  "publishedAt": "2026-12-22T11:57:04Z",
+  "verificationDate": "2026-12-22",
+  "gitCommit": "6ca05e1d9af6be7de2cba878dc1594ab88c692d1",
+  "githubRelease": "https://github.com/tokc2327-code/xingbugudi-tools/releases/tag/v1.0.0",
+  "artifacts": [
+    {
+      "kind": "windows",
+      "fileName": "Yunguo-v1.0.0-win-x64.exe",
+      "remoteUrl": "https://github.com/tokc2327-code/xingbugudi-tools/releases/download/v1.0.0/Yunguo-v1.0.0-win-x64.exe",
+      "remoteSize": 23173482,
+      "localPath": "releases/v1.0.0/deliverables/Yunguo-v1.0.0-win-x64.exe",
+      "localSize": 23173482,
+      "sha256": "B2FA1F630084502CD0B35D9B32523AADE3A3DC722EC88CBFB8D42493B739C40F",
+      "shaSource": "github+computed",
+      "localStatus": "verified"
+    },
+    {
+      "kind": "windows",
+      "fileName": "Yunguo-v1.0.0-win-x64.zip",
+      "remoteUrl": "https://github.com/tokc2327-code/xingbugudi-tools/releases/download/v1.0.0/Yunguo-v1.0.0-win-x64.zip",
+      "remoteSize": 22921319,
+      "localPath": "releases/v1.0.0/deliverables/Yunguo-v1.0.0-win-x64.zip",
+      "localSize": 22921319,
+      "sha256": "F7B2B755BC2A699F1B1D8366977F6900B60117594181BF2C864BEB2C612EEF8C",
+      "shaSource": "github+computed",
+      "localStatus": "verified"
+    }
+  ],
+  "candidateFiles": [],
+  "remoteSupportAssets": [],
+  "sharePack": {
+    "fileName": "v1.0.0-share.zip",
+    "localPath": "releases/v1.0.0/share/v1.0.0-share.zip",
+    "generatedAt": "2026-12-22T11:57:25.937Z"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "projectName": "Yunguo",
+  "displayNameTemplate": "{project} {version}",
+  "github": {
+    "owner": "tokc2327-code",
+    "repo": "xingbugudi-tools"
+  },
+  "artifact": {
+    "prefix": "Yunguo-v",
+    "namePattern": "^Yunguo-v[\\d.]+-win-x64\\.(?:zip|exe)$",
+    "kindRules": [
+      {
+        "kind": "android",
+        "endsWith": ".apk"
+      },
+      {
+        "kind": "windows",
+        "contains": "win-x64"
+      },
+      {
+        "kind": "mobile",
+        "contains": "mobile"
+      }
+    ]
+  },
+  "scanRoots": [
+    "dist"
+  ],
+  "excludePathSegments": [
+    "output",
+    "输出"
+  ],
+  "paths": {
+    "releases": "releases",
+    "archive": "archive/legacy-builds",
+    "startFile": "START-HERE.md",
+    "indexMd": "RELEASE-INDEX.md",
+    "auditMd": "FILE-AUDIT-REPORT.md",
+    "shareNote": "SHARE-README.md"
+  }
+}
