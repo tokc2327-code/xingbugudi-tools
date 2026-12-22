@@ -53,3 +53,8 @@ wrong.paste('purple',(2370,690,2430,750))
 run([screen2,done,wrong],1)
 run([wrong],0)
 print('PASS')
+animation=blank.resize(screen.size)
+animation.paste(t.skip_ref.resize((260,57)),(2250,53))
+run([screen2,animation,animation,done,screen2,animation,done],2)
+assert t.u.keybd_event.call_count==4
+assert not t.skippable(screen2)

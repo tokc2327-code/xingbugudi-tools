@@ -65,6 +65,12 @@ def finished(im):
     patch=im.crop((83,1103,440,1173)).resize(result.size).convert('L')
     return matches(patch,result)
 
+skip_ref=Image.open(root/'skip.png').convert('L')
+
+def skippable(im):
+    patch=im.crop((2250,53,2510,110)).resize(skip_ref.size).convert('L')
+    return matches(patch,skip_ref)
+
 def main():
     print('和煦花果茶 | 2560×1600 | 仅当前白、黄两种灰底花')
     print('选好花茶后 F6 检查，F8 开始，F9 停止，F10 退出。F3/F4 打开上/下选材。')
@@ -108,6 +114,15 @@ def main():
             count=0
             cooking=False
         if cooking:
+            if not skipped and skippable(im) and u.GetForegroundWindow()==h and not down(120):
+                skipped=True
+                u.keybd_event(27,1,0,0)
+                try:
+                    time.sleep(.1)
+                finally:
+                    u.keybd_event(27,1,2,0)
+                print('已发送 Esc')
+                continue
             if finished(im):
                 count+=1
                 print('识别到花茶结算',count,'/',limit)
@@ -128,9 +143,11 @@ def main():
             continue
         print('已点击第',count+1,'锅，等待结算')
         cooking=True
+        skipped=False
         deadline=now+120
 
 if __name__=='__main__':
     main()
+
 
 
