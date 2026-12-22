@@ -48,7 +48,7 @@ def run(frames,expected):
     with patch('builtins.input',return_value='2'):
         t.main()
     assert t.click.call_count==expected
-run([screen2,screen2,done,screen2,done],2)
+run([screen2,screen2,done,screen2,screen2,done,screen2],2)
 run([screen2,screen2,screen2],1)
 wrong=screen2.copy()
 wrong.paste('purple',(2370,690,2430,750))
@@ -57,7 +57,7 @@ run([wrong],0)
 print('PASS')
 animation=blank.resize(screen.size)
 animation.paste(t.skip_ref.resize((260,57)),(2250,53))
-run([screen2,animation,animation,done,screen2,animation,done],2)
+run([screen2,animation,animation,done,screen2,screen2,animation,done,screen2],2)
 assert t.u.keybd_event.call_count==4
 assert not t.skippable(screen2)
 def menu(i,show=False):
@@ -98,3 +98,19 @@ for color in ('blue','purple','gold'):
     assert not t.allowed(sample)
 print('Flower checks PASS')
 
+
+import swap
+fruit_page=screen2.copy()
+fruit_page.paste(swap.fruit.crop((240,0,320,80)).resize((88,88)),(2368,681))
+assert swap.fruit_slot(fruit_page)
+assert not t.allowed(fruit_page)
+with patch.object(swap,'replace',return_value=screen2) as replace:
+    assert not t.check_materials(7,fruit_page,False)
+    replace.assert_not_called()
+    assert t.check_materials(7,fruit_page,True)
+    replace.assert_called_once()
+    replace.return_value=partial
+    assert not t.check_materials(7,fruit_page,True)
+assert not swap.candidates(fruit_page)
+assert not swap.fruit_slot(screen2)
+print('Swap PASS')

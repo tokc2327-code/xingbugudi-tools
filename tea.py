@@ -81,7 +81,15 @@ skip_ref=Image.open(root/'skip.png').convert('L')
 
 def skippable(im):
     patch=im.crop((2250,53,2510,110)).resize(skip_ref.size).convert('L')
-    return matches(patch,skip_ref)
+    for box in [(4,4,20,12),(35,2,59,14)]:
+        a=list(patch.crop(box).tobytes())
+        b=list(skip_ref.crop(box).tobytes())
+        fg=[x for x,y in zip(a,b) if y>195]
+        bg=[x for x,y in zip(a,b) if y<110]
+        bright=sum(fg)/len(fg)
+        dark=sum(bg)/len(bg)
+        if bright<150 or bright-dark<53: return False
+    return True
 
 tabs=Image.open(root/'tabs.png').convert('RGB')
 cup=Image.open(root/'cup.png').convert('RGB')
@@ -130,7 +138,46 @@ def select_tea(h,x,y,im):
         x,y,im=frame(h)
     return False
 
-def main(batch=None):
+from PIL import ImageFilter
+def lines(im):
+    return im.convert('L').filter(ImageFilter.FIND_EDGES).point(lambda a:255 if a>85 else 0)
+def verified_result(im):
+    # Match the title and proficiency line together, allowing vertical movement.
+    area=im.crop((80,1010,440,1310)).resize((180,150))
+    edges=lines(area)
+    for top in range(0,77,2):
+        part=edges.crop((0,top,180,top+74))
+        if all(ImageStat.Stat(ImageChops.difference(part.crop(box),target.crop(box))).mean[0]<40 for box in ((5,2,175,35),(5,46,165,70))):
+            return True
+    return False
+target=Image.open(root/'receipt.png').convert('L')
+
+reward_title=Image.open(root/'reward.png').convert('L')
+continue_text=Image.open(root/'continue.png').convert('L')
+drink=Image.open(root/'drink.png').convert('RGB')
+def reward(im):
+    a=im.resize((768,480)).convert('RGB')
+    if not matches(a.crop((346,110,422,135)).convert('L'),reward_title):return False
+    if not matches(a.crop((355,437,413,451)).convert('L'),continue_text):return False
+    return sum(error(a.crop((361+d,205,406+d,244)),drink)<32 for d in (-162,-81,0,81,162))>=3
+gold_ref=Image.open(root/'goldtext.png').convert('L')
+def feast(im):
+    patch=im.crop((65,40,840,320)).resize((388,140)).convert('L')
+    return matches(patch.crop((10,3,255,49)),gold_ref.crop((10,3,255,49))) and matches(patch.crop((5,94,380,136)),gold_ref.crop((5,94,380,136)))
+
+def check_materials(h,im,auto_replace):
+    if allowed(im):return True
+    if not auto_replace or not ready(im):return False
+    import swap
+    if not swap.fruit_slot(im):return False
+    try:
+        im=swap.replace(h,print)
+    except ValueError as exc:
+        print('换花停止',str(exc))
+        return False
+    return ready(im) and allowed(im)
+
+def main(batch=None,auto_replace=False):
     print('和煦花果茶 | 2560×1600 | 仅已识别的灰底鲜花')
     print('打开菜谱后 F6 检查，F8 自动选茶并开始，F9 停止，F10 退出。F3/F4 打开上/下选材。')
     limit=batch or int(input('最多几锅？每锅沿用游戏数量，默认 1 > ') or 1)
@@ -176,9 +223,10 @@ def main(batch=None):
             if pressed.intersection((114,115)):
                 click(h,x+2456,y+(677 if 114 in pressed else 863))
                 continue
-            if not allowed(im):
+            if not check_materials(h,im,auto_replace and 119 in pressed):
                 print('请确认两个槽均为已识别灰底花且都是 5/5')
                 continue
+            if not allowed(im): x,y,im=frame(h)
             print('配方和两种灰底花匹配')
             if 119 not in pressed: continue
             active=h
@@ -186,6 +234,18 @@ def main(batch=None):
             count=0
             cooking=False
         if cooking:
+            if feast(im):
+                if not click(h,x+1340,y+1320): return
+                gold=True
+                print('已识别奇迹盛宴畅饮桶')
+                time.sleep(2)
+                continue
+            if reward(im):
+                if not click(h,x+1280,y+1475): return
+                collected=True
+                print('获得花茶，等待返回')
+                time.sleep(2)
+                continue
             if not skipped and skippable(im) and u.GetForegroundWindow()==h and not down(120):
                 skipped=True
                 u.keybd_event(27,1,0,0)
@@ -195,7 +255,8 @@ def main(batch=None):
                     u.keybd_event(27,1,2,0)
                 print('已发送 Esc')
                 continue
-            if finished(im):
+            if finished(im) or verified_result(im): confirmed=True
+            if ready(im) and (confirmed or collected or gold):
                 count+=1
                 print('识别到花茶结算',count,'/',limit)
                 cooking=False
@@ -205,7 +266,9 @@ def main(batch=None):
                     print('已确认结算',count,'锅，任务完成')
             continue
         if not ready(im): continue
-        if not allowed(im):
+        if not allowed(im) and check_materials(h,im,auto_replace):
+            x,y,im=frame(h)
+        if not ready(im) or not allowed(im):
             print('花材变化，停止')
             active=None
             continue
@@ -215,11 +278,16 @@ def main(batch=None):
             continue
         print('已点击第',count+1,'锅，等待结算')
         cooking=True
-        skipped=False
+        skipped=gold=collected=confirmed=False
         deadline=now+120
 
 if __name__=='__main__':
     main()
+
+
+
+
+
 
 
 

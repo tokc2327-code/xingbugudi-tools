@@ -22,6 +22,9 @@ row.pack(fill='x',padx=30,pady=16)
 tk.Label(row,text='计划锅数',bg='white',fg=ink,font=('Microsoft YaHei UI',12)).pack(side='left')
 qty=tk.Spinbox(row,from_=1,to=99,width=5,font=('Segoe UI',15),justify='center')
 qty.pack(side='right')
+swap_enabled=tk.BooleanVar(value=True)
+tk.Checkbutton(win,text='上槽出现水果时，自动换成灰底鲜花',variable=swap_enabled,
+               bg=bg,activebackground=bg,fg=ink,font=('Microsoft YaHei UI',10)).pack(anchor='w',padx=26)
 status=label('就绪   ·   请先打开游戏菜谱',12,green,True)
 status.configure(wraplength=405,justify='left',height=2)
 events=Queue()
@@ -32,7 +35,7 @@ def report(*parts):
     events.put(' '.join(map(str,parts)))
 t.print=report
 running=False
-def worker(n):
+def worker(n,auto):
     try:
         h=t.u.FindWindowW(None,'星布谷地')
         if not h:
@@ -44,7 +47,7 @@ def worker(n):
         if t.u.GetForegroundWindow()!=h:
             report('未能切换至游戏，请先打开菜谱')
             return
-        t.main(n)
+        t.main(n,auto_replace=auto)
     except Exception as exc:
         report('已停止',str(exc))
     finally:
@@ -60,7 +63,7 @@ def start():
     start_btn.config(state='disabled')
     status.config(text='正在切换到游戏…')
     win.iconify()
-    Thread(target=worker,args=(int(qty.get()),),daemon=True).start()
+    Thread(target=worker,args=(int(qty.get()),swap_enabled.get()),daemon=True).start()
 def poll():
     global running
     while not events.empty():
@@ -84,3 +87,4 @@ win.protocol('WM_DELETE_WINDOW',lambda:cancel.set() if running else win.destroy(
 if __name__=='__main__':
     poll()
     win.mainloop()
+
