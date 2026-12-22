@@ -177,7 +177,7 @@ def check_materials(h,im,auto_replace):
         return False
     return ready(im) and allowed(im)
 
-def main(batch=None,auto_replace=False):
+def main(batch=None,auto_replace=False,skip_animation=True):
     print('和煦花果茶 | 2560×1600 | 仅已识别的灰底鲜花')
     print('打开菜谱后 F6 检查，F8 自动选茶并开始，F9 停止，F10 退出。F3/F4 打开上/下选材。')
     limit=batch or int(input('最多几锅？每锅沿用游戏数量，默认 1 > ') or 1)
@@ -246,7 +246,7 @@ def main(batch=None,auto_replace=False):
                 print('获得花茶，等待返回')
                 time.sleep(2)
                 continue
-            if not skipped and skippable(im) and u.GetForegroundWindow()==h and not down(120):
+            if skip_animation and not skipped and skippable(im) and u.GetForegroundWindow()==h and not down(120):
                 skipped=True
                 u.keybd_event(27,1,0,0)
                 try:
