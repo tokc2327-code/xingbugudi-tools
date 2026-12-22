@@ -102,27 +102,47 @@ def category(im):
     score,index=min((error(bar,tabs.crop((0,i*16,164,i*16+16))),i) for i in range(4))
     return index if score<17 else None
 
-def find_cup(im):
-    grid=im.crop((0,180,848,1460)).convert('RGB').resize((212,320))
-    for x in (48,114,180):
-        for y in range(14,306):
-            if error(grid.crop((x-15,y-14,x+15,y+14)),cup)<17:
-                return x*4,180+y*4
-    return None
+bowl=Image.open(root/'bowl.png').convert('RGB')
+soup_title=Image.open(root/'soupname.png').convert('L')
+def soup_ready(im):
+    if im.size!=(2560,1600):return False
+    title=any(matches(im.crop((1049+dx,366+dy,1219+dx,430+dy)).convert('L'),soup_title)
+              for dx in (0,2,-2) for dy in (0,-2,2))
+    b=boxes[1]
+    return title and any(matches(crop(im,(b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy),refs[1].size),refs[1])
+                         for dx in (0,-2,2) for dy in (0,-2,2))
 
-def select_tea(h,x,y,im):
+def find_card(im,icon):
+    grid=im.crop((0,180,848,1460)).convert('RGB').resize((212,320))
+    best=(17,None)
+    for rows in (range(14,65),range(65,306)):
+        for center in (48,114,180):
+            for x in (center,center-1,center+1):
+                for y in rows:
+                    sample=grid.crop((x-15,y-14,x+15,y+14))
+                    score=sum(ImageChops.difference(sample,icon).tobytes())/(30*28*3)
+                    if score<best[0]:best=score,(x*4,180+y*4)
+        if best[1]:return best[1]
+    return None
+def find_cup(im):
+    return find_card(im,cup)
+
+def select_tea(h,x,y,im,soup=False):
+    selected_screen=soup_ready if soup else ready
+    icon=bowl if soup else cup
+
     switched=selected=False
     scrolls=0
     for _ in range(12):
         if down(120) or u.GetForegroundWindow()!=h or im.size!=(2560,1600): return False
-        if ready(im): return True
+        if selected_screen(im): return True
         tab=category(im)
         if tab is None or selected: return False
         if tab!=0:
             if switched: return False
             if not click(h,x+162,y+108): return False
             switched=True
-        elif (pos:=find_cup(im)):
+        elif (pos:=find_card(im,icon)):
             if not click(h,x+pos[0],y+pos[1]): return False
             selected=True
         else:
@@ -155,10 +175,11 @@ target=Image.open(root/'receipt.png').convert('L')
 reward_title=Image.open(root/'reward.png').convert('L')
 continue_text=Image.open(root/'continue.png').convert('L')
 drink=Image.open(root/'drink.png').convert('RGB')
-def reward(im):
+def reward(im,soup=False):
     a=im.resize((768,480)).convert('RGB')
     if not matches(a.crop((346,110,422,135)).convert('L'),reward_title):return False
     if not matches(a.crop((355,437,413,451)).convert('L'),continue_text):return False
+    if soup:return True  # generic reward dialog during a confirmed soup cook
     return sum(error(a.crop((361+d,205,406+d,244)),drink)<32 for d in (-162,-81,0,81,162))>=3
 gold_ref=Image.open(root/'goldtext.png').convert('L')
 def feast(im):
@@ -177,9 +198,28 @@ def check_materials(h,im,auto_replace):
         return False
     return ready(im) and allowed(im)
 
-def main(batch=None,auto_replace=False,skip_animation=True):
-    print('和煦花果茶 | 2560×1600 | 仅已识别的灰底鲜花')
-    print('打开菜谱后 F6 检查，F8 自动选茶并开始，F9 停止，F10 退出。F3/F4 打开上/下选材。')
+def soup_allowed(im):
+    if im.size!=(2560,1600):return False
+    for i,y in enumerate((725,911)):
+        if not gray(im,2412,y,54):return False
+        # Empty flat disks must not pass as fish.
+        center=im.crop((2364,y-24,2456,y+24)).convert('L')
+        if ImageStat.Stat(center).stddev[0]<14:return False
+        top=755+186*i
+        label=im.crop((2440,top,2490,top+24)).convert('RGB')
+        if error(label,counts.crop((0,i*24,50,i*24+24)))>6:return False
+    return True
+
+def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
+    dish='时鱼汤' if soup else '和煦花果茶'
+    selected=soup_ready if soup else ready
+    eligible=soup_allowed if soup else allowed
+    def materials(h,im,replace):
+        if soup:return soup_allowed(im)
+        return check_materials(h,im,replace)
+
+    print(dish+' | 2560×1600')
+    print('打开菜谱后 F6 检查，F8 自动选菜并开始，F9 停止，F10 退出。F3/F4 打开上/下选材。')
     limit=batch or int(input('最多几锅？每锅沿用游戏数量，默认 1 > ') or 1)
     if limit<1: return
     active=None
@@ -201,7 +241,7 @@ def main(batch=None,auto_replace=False,skip_animation=True):
         h=u.GetForegroundWindow()
         now=time.monotonic()
         if active and (120 in keys or active!=h or now>deadline):
-            print('手动停止、窗口切换或等待超时。已确认花茶结算',count,'锅')
+            print('手动停止、窗口切换或等待超时。已确认菜品结算',count,'锅')
             active=None
             continue
         if 120 in keys or not h or h!=u.FindWindowW(None,'星布谷地'): continue
@@ -212,38 +252,38 @@ def main(batch=None,auto_replace=False,skip_animation=True):
             active=None
             continue
         if not active:
-            if 119 in pressed and not ready(im):
-                if not select_tea(h,x,y,im):
-                    print('未确认菜谱或花茶，已停止')
+            if 119 in pressed and not selected(im):
+                if not select_tea(h,x,y,im,soup):
+                    print('未确认目标菜谱，已停止')
                     continue
                 x,y,im=frame(h)
-            if not ready(im):
-                print('请先选中和煦花果茶')
+            if not selected(im):
+                print('请先选中'+dish)
                 continue
             if pressed.intersection((114,115)):
                 click(h,x+2456,y+(677 if 114 in pressed else 863))
                 continue
-            if not check_materials(h,im,auto_replace and 119 in pressed):
-                print('请确认两个槽均为已识别灰底花且都是 5/5')
+            if not materials(h,im,auto_replace and 119 in pressed):
+                print('请确认两槽均为灰底鱼且为 5/5' if soup else '请确认两槽均为灰底花且为 5/5')
                 continue
-            if not allowed(im): x,y,im=frame(h)
-            print('配方和两种灰底花匹配')
+            if not eligible(im): x,y,im=frame(h)
+            print('配方和两槽材料已确认')
             if 119 not in pressed: continue
             active=h
             deadline=now+30
             count=0
             cooking=False
         if cooking:
-            if feast(im):
+            if not soup and feast(im):
                 if not click(h,x+1340,y+1320): return
                 gold=True
                 print('已识别奇迹盛宴畅饮桶')
                 time.sleep(2)
                 continue
-            if reward(im):
+            if reward(im,soup):
                 if not click(h,x+1280,y+1475): return
                 collected=True
-                print('获得花茶，等待返回')
+                print('获得菜品，等待返回')
                 time.sleep(2)
                 continue
             if skip_animation and not skipped and skippable(im) and u.GetForegroundWindow()==h and not down(120):
@@ -255,21 +295,21 @@ def main(batch=None,auto_replace=False,skip_animation=True):
                     u.keybd_event(27,1,2,0)
                 print('已发送 Esc')
                 continue
-            if finished(im) or verified_result(im): confirmed=True
-            if ready(im) and (confirmed or collected or gold):
+            if not soup and (finished(im) or verified_result(im)): confirmed=True
+            if selected(im) and (confirmed or collected or gold):
                 count+=1
-                print('识别到花茶结算',count,'/',limit)
+                print('识别到菜品结算',count,'/',limit)
                 cooking=False
                 deadline=now+90
                 if count>=limit:
                     active=None
                     print('已确认结算',count,'锅，任务完成')
             continue
-        if not ready(im): continue
-        if not allowed(im) and check_materials(h,im,auto_replace):
+        if not selected(im): continue
+        if not eligible(im) and materials(h,im,auto_replace):
             x,y,im=frame(h)
-        if not ready(im) or not allowed(im):
-            print('花材变化，停止')
+        if not selected(im) or not eligible(im):
+            print('材料变化，停止')
             active=None
             continue
         if not click(h,x+2300,y+1495):
@@ -283,16 +323,4 @@ def main(batch=None,auto_replace=False,skip_animation=True):
 
 if __name__=='__main__':
     main()
-
-
-
-
-
-
-
-
-
-
-
-
 

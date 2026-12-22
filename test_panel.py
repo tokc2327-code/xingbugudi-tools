@@ -25,22 +25,27 @@ with tempfile.TemporaryDirectory() as tmp:
     press('plus')
     assert ui.state['n']==99
     press('10')
+    press('soup')
+    assert ui.state['soup'] and not ui.which(Mock(x=410*ui.scale,y=415*ui.scale))
+    press('tea')
+    assert not ui.state['soup']
     press('skip')
     press('swap')
     with patch.object(p,'Thread') as thread:
         press('start')
-        assert thread.call_args.kwargs['args']==(10,False,False)
+        assert thread.call_args.kwargs['args']==(10,False,False,False)
         press('start')
         assert thread.call_count==1
         press('stop')
         assert p.cancel.is_set()
-        p.report('识别到花茶结算',3,'/',10)
+        p.report('识别到菜品结算',3,'/',10)
         p.events.put(None)
         ui.poll()
         assert ui.state['done']==3 and not ui.state['busy']
-    assert any(row[1]=='助手' and row[2]=='3' for row in p.history_rows())
+    assert any(row[1]=='花茶' and row[2]=='3' for row in p.history_rows())
     press('records')
     assert any(isinstance(c,p.tk.Toplevel) for c in root.winfo_children())
     root.destroy()
 print('Panel PASS')
+
 

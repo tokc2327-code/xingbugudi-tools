@@ -18,7 +18,7 @@ def report(*parts):
     events.put(' '.join(map(str,parts)))
 t.print=report
 
-def worker(n,swap,skip):
+def worker(n,swap,skip,soup):
     try:
         h=t.u.FindWindowW(None,'星布谷地')
         if not h:
@@ -30,7 +30,7 @@ def worker(n,swap,skip):
         if t.u.GetForegroundWindow()!=h:
             report('未能切换到游戏，请先打开菜谱')
             return
-        t.main(n,auto_replace=swap,skip_animation=skip)
+        t.main(n,auto_replace=swap,skip_animation=skip,soup=soup)
     except Exception as exc:
         report('已停止',str(exc))
     finally:
@@ -54,7 +54,7 @@ def history_rows():
 class Panel:
     def __init__(self,win):
         self.win=win
-        win.title('和煦花果茶  ·  烹饪助手')
+        win.title('烹饪助手  ·  和煦花果茶与时鱼汤')
         win.resizable(False,False)
         self.icon=ImageTk.PhotoImage(Image.open(t.root/'teacup.png').resize((48,48)))
         win.iconphoto(True,self.icon)
@@ -64,8 +64,8 @@ class Panel:
         self.view=tk.Canvas(win,width=w,height=h,highlightthickness=0)
         self.view.pack()
         self.item=self.view.create_image(0,0,anchor='nw')
-        self.state=dict(n=1,swap=True,skip=True,busy=False,done=0,hot='',status='就绪，请先打开游戏菜谱')
-        self.controls={'quantity':(278,236,438,278),'minus':(55,287,108,338),'plus':(379,287,432,338),
+        self.state=dict(n=1,soup=False,swap=True,skip=True,busy=False,done=0,hot='',status='就绪，请先打开游戏菜谱')
+        self.controls={'tea':(40,118,238,223),'soup':(249,118,447,223),'quantity':(278,236,438,278),'minus':(55,287,108,338),'plus':(379,287,432,338),
                        'swap':(46,376,440,451),'skip':(46,456,440,532),
                        'records':(773,15,974,72),'stop':(502,555,651,624),'start':(668,555,974,624)}
         for j,n in enumerate((1,5,10,20)):self.controls[str(n)]=(116+64*j,291,174+64*j,333)
@@ -83,7 +83,7 @@ class Panel:
         self.view.itemconfig(self.item,image=self.photo)
     def which(self,e):
         x,y=e.x/self.scale,e.y/self.scale
-        return next((k for k,(a,b,c,d) in self.controls.items() if a<=x<=c and b<=y<=d),'')
+        return next((k for k,(a,b,c,d) in self.controls.items() if a<=x<=c and b<=y<=d and not (k=='swap' and self.state['soup'])),'')
     def hot(self,key):
         if key!=self.state['hot']:
             self.state['hot']=key
@@ -97,6 +97,8 @@ class Panel:
             if s['busy']:cancel.set()
             else:s['status']='当前没有烹饪任务'
         elif s['busy']:return
+        elif key in ('tea','soup'):
+            s.update(soup=key=='soup',done=0,status='已选时鱼汤' if key=='soup' else '已选和煦花果茶',error=False)
         elif key=='quantity':
             val=simpledialog.askinteger('计划锅数','输入锅数（1～99）',parent=self.win,initialvalue=s['n'],minvalue=1,maxvalue=99)
             if val is None:return
@@ -109,7 +111,7 @@ class Panel:
             cancel.clear()
             s.update(busy=True,done=0,status='正在切换至游戏',error=False,hot='')
             self.win.iconify()
-            Thread(target=worker,args=(s['n'],s['swap'],s['skip']),daemon=True).start()
+            Thread(target=worker,args=(s['n'],s['swap'] and not s['soup'],s['skip'],s['soup']),daemon=True).start()
         elif key in ('minus','plus') or key.isdecimal():
             val=int(key) if key.isdecimal() else s['n']+(1 if key=='plus' else -1)
             s.update(n=max(1,min(99,val)),done=0,status='就绪，请先打开游戏菜谱',error=False)
@@ -141,10 +143,10 @@ class Panel:
                 self.win.deiconify()
                 try:
                     with LOG.open('a',encoding='utf-8-sig',newline='') as f:
-                        csv.writer(f).writerow([dt.datetime.now().strftime('%Y-%m-%d %H:%M'),'助手',s['done'],s['status']])
+                        csv.writer(f).writerow([dt.datetime.now().strftime('%Y-%m-%d %H:%M'),'时鱼汤' if s['soup'] else '花茶',s['done'],s['status']])
                 except OSError:messagebox.showwarning('烹饪记录','无法保存本次记录，请检查文件权限。')
-            elif not msg.startswith(('和煦花果茶','打开菜谱后')):
-                if msg.startswith('识别到花茶结算'):s['done']=int(msg.split()[1])
+            elif not msg.startswith(('和煦花果茶','时鱼汤 |','打开菜谱后')):
+                if msg.startswith('识别到菜品结算'):s['done']=int(msg.split()[1])
                 s['status']=msg
             changed=True
         if changed and (not s['busy'] or self.win.state()=='normal'):self.paint()
@@ -157,4 +159,5 @@ if __name__=='__main__':
     root=tk.Tk()
     Panel(root)
     root.mainloop()
+
 

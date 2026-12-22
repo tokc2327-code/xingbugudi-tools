@@ -114,3 +114,38 @@ with patch.object(swap,'replace',return_value=screen2) as replace:
 assert not swap.candidates(fruit_page)
 assert not swap.fruit_slot(screen2)
 print('Swap PASS')
+# Pinned recipes may exchange columns.
+for x in (192,456,720):
+    page=menu(0)
+    page.paste(t.bowl.resize((120,112)),(x-60,260))
+    center=t.find_card(page,t.bowl)
+    assert center and abs(center[0]-x)<=4 and not t.find_cup(page)
+soup=screen2.copy()
+soup.paste(t.soup_title,(1049,366))
+soup.paste(t.Image.open(t.root/'soup-slots.png'),(2324,645))
+assert t.soup_ready(soup) and t.soup_allowed(soup) and not t.ready(soup)
+assert not t.soup_ready(screen2)
+for color in ('#a181ac','#daac3b'):
+    for y in (725,911):
+        bad=soup.copy()
+        bad.paste(color,(2350,y-60,2470,y+60))
+        assert not t.soup_allowed(bad)
+print('Soup PASS')
+# Simulate the generic reward screen after a soup cook, then reject changed quality.
+receipt=t.Image.new('RGB',(768,480))
+receipt.paste(t.reward_title,(346,110))
+receipt.paste(t.continue_text,(355,437))
+receipt=receipt.resize(screen.size)
+assert t.reward(receipt,True) and not t.reward(receipt)
+t.u=Mock()
+t.u.GetForegroundWindow.return_value=t.u.FindWindowW.return_value=7
+t.down=lambda k:False
+t.click=Mock(return_value=True)
+t.time.monotonic.side_effect=iter(range(100))
+frames=iter([soup,receipt,soup,bad])
+t.frame=lambda h:(0,0,next(frames))
+with patch('swap.replace') as replace:
+    t.main(2,auto_replace=True,soup=True)
+    replace.assert_not_called()
+assert [c.args for c in t.click.call_args_list]==[(7,2300,1495),(7,1280,1475)]
+print('Soup cycle PASS')
