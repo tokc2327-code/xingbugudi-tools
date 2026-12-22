@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not ui.state['soup']
     press('skip')
     press('swap')
-    with patch.object(p,'Thread') as thread:
+    with patch.object(p,'request_game'), patch.object(p,'Thread') as thread:
         press('start')
         assert thread.call_args.kwargs['args']==(10,False,False,False)
         press('start')
@@ -52,6 +52,26 @@ with tempfile.TemporaryDirectory() as tmp:
     assert any(isinstance(c,p.tk.Toplevel) for c in root.winfo_children())
     root.destroy()
 print('Panel PASS')
-
-
-
+p.cancel.clear()
+with patch.object(p.t,'u') as api, patch.object(p.t,'time') as clock, patch.object(p.t,'main') as run, patch.object(p,'report') as say:
+    api.FindWindowW.return_value=7
+    api.IsIconic.return_value=True
+    p.request_game()
+    api.ShowWindowAsync.assert_called_once_with(7,9)
+    api.SetForegroundWindow.assert_called_once_with(7)
+    api.IsIconic.return_value=False
+    api.GetAsyncKeyState.return_value=0
+    clock.monotonic.return_value=0
+    api.GetForegroundWindow.side_effect=[3,3,7,7,7,7,7,7]
+    p.worker(10,False,True,True)
+    run.assert_called_once_with(10,auto_replace=False,skip_animation=True,soup=True)
+    run.reset_mock()
+    clock.monotonic.side_effect=[0,21]
+    p.worker(10,False,True,True)
+    say.assert_called_with('等待超时，未开始烹饪')
+    clock.monotonic.side_effect=None
+    p.cancel.set()
+    p.worker(10,False,True,True)
+    say.assert_called_with('已取消启动')
+    run.assert_not_called()
+print('Focus PASS')

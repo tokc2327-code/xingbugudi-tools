@@ -18,23 +18,53 @@ def report(*parts):
     events.put(' '.join(map(str,parts)))
 t.print=report
 
+def await_game(h,timeout=20):
+    end=t.time.monotonic()+timeout
+    stable=0
+    remaining=None
+    while t.time.monotonic()<end:
+        if t.down(120):
+            report('已取消启动')
+            return False
+        if t.u.FindWindowW(None,'星布谷地')!=h:
+            report('游戏窗口已关闭')
+            return False
+        if t.u.GetForegroundWindow()==h and not t.u.IsIconic(h):
+            stable+=1
+            if stable>=5:return True
+        else:
+            stable=0
+            seconds=int(end-t.time.monotonic())+1
+            if remaining!=seconds:
+                remaining=seconds
+                report(f'请切到游戏菜谱，剩余 {seconds} 秒')
+        t.time.sleep(.1)
+    report('等待超时，未开始烹饪')
+    return False
+
 def worker(n,swap,skip,soup):
     try:
         h=t.u.FindWindowW(None,'星布谷地')
         if not h:
             report('未找到星布谷地窗口')
             return
-        t.u.SetForegroundWindow(h)
-        t.time.sleep(1)
-        if cancel.is_set():return
-        if t.u.GetForegroundWindow()!=h:
-            report('未能切换到游戏，请先打开菜谱')
+        if not await_game(h):return
+        report('游戏已就绪，正在检查菜谱')
+        if t.down(120) or t.u.GetForegroundWindow()!=h:
+            report('已切离游戏，未开始烹饪')
             return
         t.main(n,auto_replace=swap,skip_animation=skip,soup=soup)
     except Exception as exc:
         report('已停止',str(exc))
     finally:
         events.put(None)
+
+def request_game():
+    h=t.u.FindWindowW(None,'星布谷地')
+    if h:
+        if t.u.IsIconic(h):t.u.ShowWindowAsync(h,9)
+        t.u.SetForegroundWindow(h)
+
 
 def history_rows():
     rows=[]
@@ -54,7 +84,7 @@ def history_rows():
 class Panel:
     def __init__(self,win):
         self.win=win
-        win.title('烹饪助手  ·  和煦花果茶与时鱼汤')
+        win.title('云果烹饪助手  ·  和煦花果茶 / 时鱼汤')
         win.resizable(False,False)
         self.icon=ImageTk.PhotoImage(Image.open(t.root/'teacup.png').resize((48,48)))
         win.iconphoto(True,self.icon)
@@ -64,7 +94,7 @@ class Panel:
         self.view=tk.Canvas(win,width=w,height=h,highlightthickness=0)
         self.view.pack()
         self.item=self.view.create_image(0,0,anchor='nw')
-        self.state=dict(n=1,soup=False,swap=True,skip=True,busy=False,done=0,hot='',status='就绪，请先打开游戏菜谱')
+        self.state=dict(n=1,soup=False,swap=True,skip=True,busy=False,done=0,hot='',status='打开游戏菜谱后，点开始自动切回')
         self.controls={'tea':(40,118,238,223),'soup':(249,118,447,223),'quantity':(51,233,133,276),'minus':(55,287,108,338),'plus':(379,287,432,338),
                        'swap':(46,376,440,451),'skip':(46,456,440,532),
                        'records':(773,15,974,72),'stop':(502,555,651,624),'start':(668,555,974,624)}
@@ -122,7 +152,7 @@ class Panel:
             cancel.clear()
             self.entry.config(state='readonly')
             s.update(busy=True,done=0,status='正在切换至游戏',error=False,hot='')
-            self.win.iconify()
+            request_game()
             Thread(target=worker,args=(s['n'],s['swap'] and not s['soup'],s['skip'],s['soup']),daemon=True).start()
         elif key in ('minus','plus') or key.isdecimal():
             val=int(key) if key.isdecimal() else s['n']+(1 if key=='plus' else -1)
@@ -159,6 +189,7 @@ class Panel:
                         csv.writer(f).writerow([dt.datetime.now().strftime('%Y-%m-%d %H:%M'),'时鱼汤' if s['soup'] else '花茶',s['done'],s['status']])
                 except OSError:messagebox.showwarning('烹饪记录','无法保存本次记录，请检查文件权限。')
             elif not msg.startswith(('和煦花果茶','时鱼汤 |','打开菜谱后')):
+                if msg.startswith('游戏已就绪'):self.win.iconify()
                 if msg.startswith('识别到菜品结算'):s['done']=int(msg.split()[1])
                 s['status']=msg
             changed=True
@@ -172,6 +203,3 @@ if __name__=='__main__':
     root=tk.Tk()
     Panel(root)
     root.mainloop()
-
-
-

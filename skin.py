@@ -22,10 +22,10 @@ def backdrop():
     for y in range(0,660,32):
         for x in range(0,520,32):
             if (x+y)%64==0:d.rectangle(xy(x,y,x+32,y+32),'#8ebeb6')
-    kitchen=Image.open(ROOT/'kitchen.jpg').resize(xy(554,H),Image.Resampling.LANCZOS)
+    kitchen=Image.open(ROOT/'yunguo.png').resize(xy(554,H),Image.Resampling.LANCZOS)
     mask=Image.new('L',kitchen.size,255)
-    for x in range(90*S):
-        ImageDraw.Draw(mask).line((x,0,x,H*S),int(255*x/(90*S)))
+    for x in range(34*S):
+        ImageDraw.Draw(mask).line((x,0,x,H*S),int(255*x/(34*S)))
     im.paste(kitchen,xy(446,0),mask)
     return im
 
@@ -59,7 +59,7 @@ def draw(state,scale=1):
     for i in (-9,0,9):circle(60+i,43,6,cream)
     box(50,44,70,56,cream,3)
     line([(51,52),(69,52)],brown,1)
-    text(92,47,'烹饪助手',28)
+    text(89,47,'云果烹饪',28)
     star(245,42,11,'#fff2b2')
     text(345,55,'选择菜谱',17,cream,True,'mm')
     box(25,115,466,625,'#27544958',36)
@@ -115,7 +115,7 @@ def draw(state,scale=1):
     text(111,508,'出现跳过提示时按 Esc',15,muted,False)
     switch(494,state['skip'],'skip')
     box(49,546,438,588,'#f1ebd4',20)
-    text(244,566,'游戏分辨率 2560 × 1600   ·   切离游戏即停',14,muted,True,'mm')
+    text(244,566,'先等游戏到前台  ·  开始后切走即停',14,muted,True,'mm')
     # Compact history button and cooking controls
     box(773,15,974,72,'#3a3028' if hot!='records' else '#664c34',26)
     box(805,31,826,55,cream,4)
@@ -134,10 +134,6 @@ def draw(state,scale=1):
     box(668,555,974,618,'#ffdf80' if hot=='start' else yellow,31)
     circle(709,586,22,'#df9034')
     d.polygon([xy(704,576),xy(704,596),xy(719,586)],fill=cream)
-    text(833,584,'烹饪中' if state['busy'] else '开始烹饪',26,brown,True,'mm')
+    text(833,584,('等待游戏' if '切到游戏' in state['status'] else '烹饪中') if state['busy'] else '开始烹饪',26,brown,True,'mm')
     star(946,580,11,cream)
     return im.resize((int(W*scale),int(H*scale)),Image.Resampling.LANCZOS)
-
-
-
-
