@@ -71,9 +71,56 @@ def skippable(im):
     patch=im.crop((2250,53,2510,110)).resize(skip_ref.size).convert('L')
     return matches(patch,skip_ref)
 
+tabs=Image.open(root/'tabs.png').convert('RGB')
+cup=Image.open(root/'cup.png').convert('RGB')
+
+def error(a,b):
+    return sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/3
+
+def category(im):
+    bar=im.crop((122,76,942,140)).convert('RGB').resize((164,16))
+    score,index=min((error(bar,tabs.crop((0,i*16,164,i*16+16))),i) for i in range(4))
+    return index if score<17 else None
+
+def find_cup(im):
+    grid=im.crop((0,180,848,1460)).convert('RGB').resize((212,320))
+    for x in (48,114,180):
+        for y in range(14,306):
+            if error(grid.crop((x-15,y-14,x+15,y+14)),cup)<17:
+                return x*4,180+y*4
+    return None
+
+def select_tea(h,x,y,im):
+    switched=selected=False
+    scrolls=0
+    for _ in range(12):
+        if down(120) or u.GetForegroundWindow()!=h or im.size!=(2560,1600): return False
+        if ready(im): return True
+        tab=category(im)
+        if tab is None or selected: return False
+        if tab!=0:
+            if switched: return False
+            if not click(h,x+162,y+108): return False
+            switched=True
+        elif (pos:=find_cup(im)):
+            if not click(h,x+pos[0],y+pos[1]): return False
+            selected=True
+        else:
+            if scrolls>=8: return False
+            p=w.POINT(x+430,y+720)
+            if u.GetAncestor(u.WindowFromPoint(p),2)!=h or not u.SetCursorPos(p.x,p.y): return False
+            if down(120) or u.GetForegroundWindow()!=h: return False
+            u.mouse_event(2048,0,0,600,0)
+            scrolls+=1
+        for _ in range(10):
+            time.sleep(.08)
+            if down(120) or u.GetForegroundWindow()!=h: return False
+        x,y,im=frame(h)
+    return False
+
 def main():
     print('和煦花果茶 | 2560×1600 | 仅当前白、黄两种灰底花')
-    print('选好花茶后 F6 检查，F8 开始，F9 停止，F10 退出。F3/F4 打开上/下选材。')
+    print('打开菜谱后 F6 检查，F8 自动选茶并开始，F9 停止，F10 退出。F3/F4 打开上/下选材。')
     limit=int(input('最多几锅？每锅沿用游戏数量，默认 1 > ') or 1)
     if limit<1: return
     active=None
@@ -98,6 +145,11 @@ def main():
             active=None
             continue
         if not active:
+            if 119 in pressed and not ready(im):
+                if not select_tea(h,x,y,im):
+                    print('未确认菜谱或花茶，已停止')
+                    continue
+                x,y,im=frame(h)
             if not ready(im):
                 print('请先选中和煦花果茶')
                 continue
@@ -148,6 +200,8 @@ def main():
 
 if __name__=='__main__':
     main()
+
+
 
 
 

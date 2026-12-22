@@ -58,3 +58,26 @@ animation.paste(t.skip_ref.resize((260,57)),(2250,53))
 run([screen2,animation,animation,done,screen2,animation,done],2)
 assert t.u.keybd_event.call_count==4
 assert not t.skippable(screen2)
+def menu(i,show=False):
+    page=t.Image.new('RGB',screen.size)
+    page.paste(t.tabs.crop((0,i*16,164,i*16+16)).resize((820,64)),(122,76))
+    if show: page.paste(t.cup.resize((120,112)),(132,260))
+    return page
+def nav(frames,ok,n):
+    t.u=Mock()
+    t.u.GetForegroundWindow.return_value=t.u.GetAncestor.return_value=7
+    t.down=lambda k:False
+    t.click=Mock(return_value=True)
+    seq=iter(frames[1:])
+    t.frame=lambda h:(0,0,next(seq))
+    assert t.select_tea(7,0,0,frames[0])==ok
+    assert t.click.call_count==n
+for i in range(1,4):
+    nav([menu(i),menu(0,True),screen2],True,2)
+    assert t.click.call_args_list[0].args==(7,162,108)
+nav([menu(0),menu(0,True),screen2],True,1)
+assert t.u.mouse_event.call_count==1
+nav([menu(0,True),menu(0)],False,1)
+nav([screen],False,0)
+nav([menu(0)]*9,False,0)
+print('Navigation PASS')
