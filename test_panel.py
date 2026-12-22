@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not ui.state['soup']
     press('skip')
     press('swap')
-    with patch.object(p,'request_game'), patch.object(p,'Thread') as thread:
+    with patch.object(p,'inspect_game',return_value=(True,'OK')), patch.object(p,'request_game'), patch.object(p,'Thread') as thread:
         press('start')
         assert thread.call_args.kwargs['args']==(10,False,False,False)
         press('start')
@@ -63,7 +63,8 @@ with patch.object(p.t,'u') as api, patch.object(p.t,'time') as clock, patch.obje
     api.GetAsyncKeyState.return_value=0
     clock.monotonic.return_value=0
     api.GetForegroundWindow.side_effect=[3,3,7,7,7,7,7,7]
-    p.worker(10,False,True,True)
+    with patch.object(p.t,'geometry'):
+        p.worker(10,False,True,True)
     run.assert_called_once_with(10,auto_replace=False,skip_animation=True,soup=True)
     run.reset_mock()
     clock.monotonic.side_effect=[0,21]
@@ -75,3 +76,16 @@ with patch.object(p.t,'u') as api, patch.object(p.t,'time') as clock, patch.obje
     say.assert_called_with('已取消启动')
     run.assert_not_called()
 print('Focus PASS')
+
+with patch.object(p.ctypes.windll.shell32,'IsUserAnAdmin',return_value=False) as admin, patch.object(p.t,'u') as api:
+    assert not p.inspect_game()[0]
+    admin.return_value=True
+    api.FindWindowW.return_value=0
+    assert not p.inspect_game()[0]
+    api.FindWindowW.return_value=8
+    api.IsIconic.return_value=False
+    with patch.object(p.t,'geometry',side_effect=ValueError('不支持')):
+        assert not p.inspect_game()[0]
+    with patch.object(p.t,'geometry',return_value=p.t.View(0,0,1920,1080)):
+        assert '1920×1080' in p.inspect_game()[1]
+print('Preflight PASS')

@@ -9,7 +9,24 @@ from PIL import ImageTk
 import tea as t
 import skin
 
-LOG=t.root/'面板记录.csv'
+import os,sys,ctypes
+from pathlib import Path
+FROZEN=getattr(sys,'frozen',False)
+DATA=Path(os.environ['LOCALAPPDATA'])/'YunguoCooking' if FROZEN else t.root
+LOG=DATA/'面板记录.csv'
+
+def inspect_game():
+    if not ctypes.windll.shell32.IsUserAnAdmin():
+        return False,'请以管理员身份重新运行'
+    h=t.u.FindWindowW(None,'星布谷地')
+    if not h:return False,'请先打开中文版星布谷地'
+    if t.u.IsIconic(h):return True,'游戏已最小化，开始时恢复'
+    try:
+        v=t.geometry(h)
+    except ValueError as exc:
+        return False,str(exc)
+    return True,f'{v.width}×{v.height} · 游戏和权限正常'
+
 events=Queue()
 cancel=Event()
 held=t.down
@@ -49,6 +66,8 @@ def worker(n,swap,skip,soup):
             report('未找到星布谷地窗口')
             return
         if not await_game(h):return
+        capture_view=t.geometry(h)
+        t.capture.locked=capture_view
         report('游戏已就绪，正在检查菜谱')
         if t.down(120) or t.u.GetForegroundWindow()!=h:
             report('已切离游戏，未开始烹饪')
@@ -57,6 +76,7 @@ def worker(n,swap,skip,soup):
     except Exception as exc:
         report('已停止',str(exc))
     finally:
+        t.capture.locked=None
         events.put(None)
 
 def request_game():
@@ -97,7 +117,7 @@ class Panel:
         self.state=dict(n=1,soup=False,swap=True,skip=True,busy=False,done=0,hot='',status='打开游戏菜谱后，点开始自动切回')
         self.controls={'tea':(40,118,238,223),'soup':(249,118,447,223),'quantity':(51,233,133,276),'minus':(55,287,108,338),'plus':(379,287,432,338),
                        'swap':(46,376,440,451),'skip':(46,456,440,532),
-                       'records':(773,15,974,72),'stop':(502,555,651,624),'start':(668,555,974,624)}
+                       'check':(33,543,452,593),'records':(773,15,974,72),'stop':(502,555,651,624),'start':(668,555,974,624)}
         for j,n in enumerate((1,5,10,20)):self.controls[str(n)]=(116+64*j,291,174+64*j,333)
         self.value=tk.StringVar(value='1')
         self.entry=tk.Entry(self.view,textvariable=self.value,justify='center',relief='flat',bd=0,
@@ -114,8 +134,13 @@ class Panel:
         win.bind('<Left>',lambda e:None if e.widget==self.entry else self.action('minus'))
         win.bind('<Right>',lambda e:None if e.widget==self.entry else self.action('plus'))
         win.protocol('WM_DELETE_WINDOW',self.close)
+        self.check()
         self.paint()
         win.after(120,self.poll)
+    def check(self):
+        ok,msg=inspect_game()
+        self.state.update(check=msg,blocked=not ok)
+        return ok
     def edited(self,*_):
         if self.state['busy']:return
         val=int(self.value.get() or 0)
@@ -142,6 +167,9 @@ class Panel:
         elif s['busy']:return
         elif key in ('tea','soup'):
             s.update(soup=key=='soup',done=0,status='已选时鱼汤' if key=='soup' else '已选和煦花果茶',error=False)
+        elif key=='check':
+            ok=self.check()
+            s.update(status='环境正常，打开菜谱即可开始' if ok else '支持 1080p、1440p、1600p' if '不支持' in s['check'] else s['check'],error=not ok)
         elif key=='quantity':self.entry.focus_set()
         elif key=='records':
             self.history()
@@ -149,6 +177,9 @@ class Panel:
         elif key in ('swap','skip'):s[key]=not s[key]
         elif key=='start':
             if not 1<=s['n']<=999:return
+            if not self.check():
+                self.action('check')
+                return
             cancel.clear()
             self.entry.config(state='readonly')
             s.update(busy=True,done=0,status='正在切换至游戏',error=False,hot='')
@@ -183,8 +214,10 @@ class Panel:
                 self.entry.config(state='normal')
                 if cancel.is_set():s['status']='已手动停止'
                 s['error']=s['done']<s['n']
+                self.check()
                 self.win.deiconify()
                 try:
+                    LOG.parent.mkdir(parents=True,exist_ok=True)
                     with LOG.open('a',encoding='utf-8-sig',newline='') as f:
                         csv.writer(f).writerow([dt.datetime.now().strftime('%Y-%m-%d %H:%M'),'时鱼汤' if s['soup'] else '花茶',s['done'],s['status']])
                 except OSError:messagebox.showwarning('烹饪记录','无法保存本次记录，请检查文件权限。')
@@ -200,8 +233,27 @@ class Panel:
         else:self.win.destroy()
 
 if __name__=='__main__':
-    import ctypes
+    smoke='--self-test' in sys.argv
+    if FROZEN and not smoke and not ctypes.windll.shell32.IsUserAnAdmin():
+        # The elevated copy must unpack into its own directory.
+        os.environ['PYINSTALLER_RESET_ENVIRONMENT']='1'
+        ctypes.windll.shell32.ShellExecuteW.restype=ctypes.c_void_p
+        result=ctypes.windll.shell32.ShellExecuteW(None,'runas',sys.executable,None,None,1)
+        if not result or result<=32:ctypes.windll.user32.MessageBoxW(None,'请右键选择以管理员身份运行','云果烹饪助手',48)
+        sys.exit(0)
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Xingbugudi.Yunguo.Cooking')
+    try:
+        skin.font(14,True)
+        skin.font(14,False)
+    except OSError:
+        ctypes.windll.user32.MessageBoxW(None,'请安装简体中文补充字体（微软雅黑），然后重新打开助手。','云果烹饪助手',48)
+        sys.exit(1)
     root=tk.Tk()
-    Panel(root)
-    root.mainloop()
+    if smoke:root.withdraw()
+    app=Panel(root)
+    if smoke:
+        import swap
+        app.action('soup')
+        root.update_idletasks()
+        root.destroy()
+    else:root.mainloop()

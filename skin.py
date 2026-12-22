@@ -115,7 +115,8 @@ def draw(state,scale=1):
     text(111,508,'出现跳过提示时按 Esc',15,muted,False)
     switch(494,state['skip'],'skip')
     box(49,546,438,588,'#f1ebd4',20)
-    text(244,566,'先等游戏到前台  ·  开始后切走即停',14,muted,True,'mm')
+    text(67,566,state.get('check','等待游戏到前台'),13,'#aa4c25' if state.get('blocked') else muted)
+    text(418,566,'重新检测',13,'#a0621e',True,'rm')
     # Compact history button and cooking controls
     box(773,15,974,72,'#3a3028' if hot!='records' else '#664c34',26)
     box(805,31,826,55,cream,4)

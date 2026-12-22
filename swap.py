@@ -123,10 +123,11 @@ def replace(h,log=print):
         return read(delay)
     def wheel(delta):
         check()
-        p=t.w.POINT(ox+480,oy+1010)
+        p=t.w.POINT(*t.mapped(h,ox+480,oy+1010))
         if t.u.GetAncestor(t.u.WindowFromPoint(p),2)!=h or not t.u.SetCursorPos(p.x,p.y):raise ValueError('列表被遮挡')
         t.time.sleep(.15)
         check()
+        if not t.same_window(h):raise ValueError("窗口变化")
         t.u.mouse_event(2048,0,0,delta,0)
         return read(.6)
     ox,oy,im=t.frame(h)

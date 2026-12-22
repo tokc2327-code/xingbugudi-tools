@@ -1,3 +1,10 @@
 __pycache__/
 实测资料/
 面板记录.csv
+.buildenv/
+build/
+dist/
+*.spec
+*.tmp
+*.log
+*.zip

@@ -40,24 +40,62 @@ def flower_id(im,x,y,r):
     return index if score<23 else None
 
 counts=Image.open(root/'five.png').convert('RGB')
+fish_counts=Image.open(root/'soup-slots.png').convert('RGB')
+def full_slot(im,i,soup=False):
+    top=755+186*i
+    label=im.crop((2440,top,2490,top+24)).convert('RGB')
+    ref=counts.crop((0,i*24,50,i*24+24))
+    if 'reward_frame' not in im.info:
+        return error(label,ref)<=(6 if soup else 5)
+    if soup:ref=fish_counts.crop((116,top-645,166,top-621))
+    a,b=label.resize((25,12)),ref.resize((25,12))
+    return error(a,b)<=5 and all(error(a.crop(box),b.crop(box))<8 for box in ((2,1,10,12),(15,1,24,12)))
+
 def allowed(im):
     if im.size!=(2560,1600): return False
-    if any(error(im.crop((2440,y,2490,y+24)).convert("RGB"),counts.crop((0,i*24,50,i*24+24)))>5 for i,y in enumerate((755,941))): return False
+    if not all(full_slot(im,i) for i in (0,1)): return False
     return all(flower_id(im,2412,y,44)!=None for y in (725,911))
 
-def frame(h):
+from layout import View
+from threading import local
+capture=local()
+u.FindWindowW.restype=w.HWND
+u.GetClientRect.argtypes=[w.HWND,c.POINTER(w.RECT)]
+u.ClientToScreen.argtypes=[w.HWND,c.POINTER(w.POINT)]
+
+def geometry(h):
     r,p = w.RECT(),w.POINT()
     if not u.GetClientRect(h,c.byref(r)) or not u.ClientToScreen(h,c.byref(p)) or min(r.right,r.bottom)<400:
         raise ValueError('窗口不可用')
-    return p.x,p.y,ImageGrab.grab((p.x,p.y,p.x+r.right,p.y+r.bottom),all_screens=True)
+    return View(p.x,p.y,r.right,r.bottom)
+
+def frame(h):
+    view=geometry(h)
+    if getattr(capture,'locked',None) not in (None,view):
+        raise ValueError('游戏窗口变化，请重新开始')
+    x,y=view.left,view.top
+    raw=ImageGrab.grab((x,y,x+view.width,y+view.height),all_screens=True)
+    capture.last=(h,view)
+    return x,y,view.normalize(raw)
+
+def same_window(h):
+    last=getattr(capture,'last',None)
+    return last is None or last==(h,geometry(h))
+
+def mapped(h,x,y):
+    last=getattr(capture,'last',None)
+    if last is None:return x,y
+    if not same_window(h):raise ValueError('游戏窗口变化，已停止')
+    return last[1].point(x,y)
 
 def down(k):
     return bool(u.GetAsyncKeyState(k)&32768)
 
 def click(h,x,y):
+    x,y=mapped(h,x,y)
     p = w.POINT(x,y)
     def safe():
-        return not down(120) and u.GetForegroundWindow()==h and u.GetAncestor(u.WindowFromPoint(p),2)==h
+        return same_window(h) and not down(120) and u.GetForegroundWindow()==h and u.GetAncestor(u.WindowFromPoint(p),2)==h
     if not safe() or not u.SetCursorPos(x,y):
         return False
     time.sleep(.16)
@@ -152,11 +190,12 @@ def select_tea(h,x,y,im,soup=False):
                 if direction<0:return False
                 direction=-1
             previous=grid
-            p=w.POINT(x+430,y+720)
+            p=w.POINT(*mapped(h,x+430,y+720))
             if u.GetAncestor(u.WindowFromPoint(p),2)!=h or not u.SetCursorPos(p.x,p.y): return False
             if down(120) or u.GetForegroundWindow()!=h: return False
             time.sleep(.12)
             if down(120) or u.GetForegroundWindow()!=h:return False
+            if not same_window(h):return False
             u.mouse_event(2048,0,0,360*direction,0)
         for _ in range(10):
             time.sleep(.08)
@@ -182,7 +221,7 @@ reward_title=Image.open(root/'reward.png').convert('L')
 continue_text=Image.open(root/'continue.png').convert('L')
 drink=Image.open(root/'drink.png').convert('RGB')
 def reward(im,soup=False):
-    a=im.resize((768,480)).convert('RGB')
+    a=im.info.get('reward_frame',im).resize((768,480)).convert('RGB')
     if not matches(a.crop((346,110,422,135)).convert('L'),reward_title):return False
     if not matches(a.crop((355,437,413,451)).convert('L'),continue_text):return False
     if soup:return True  # generic reward dialog during a confirmed soup cook
@@ -216,9 +255,7 @@ def soup_allowed(im):
         # Empty flat disks must not pass as fish.
         center=im.crop((2364,y-24,2456,y+24)).convert('L')
         if ImageStat.Stat(center).stddev[0]<14:return False
-        top=755+186*i
-        label=im.crop((2440,top,2490,top+24)).convert('RGB')
-        if error(label,counts.crop((0,i*24,50,i*24+24)))>6:return False
+        if not full_slot(im,i,True):return False
     return True
 
 def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
@@ -229,7 +266,7 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
         if soup:return soup_allowed(im)
         return check_materials(h,im,replace)
 
-    print(dish+' | 2560×1600')
+    print(dish+' | 自动识别分辨率')
     print('打开菜谱后 F6 检查，F8 自动选菜并开始，F9 停止，F10 退出。F3/F4 打开上/下选材。')
     limit=batch or int(input('最多几次？每次沿用游戏数量，默认 1 > ') or 1)
     if limit<1: return
@@ -259,7 +296,7 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
         if not active and not pressed: continue
         x,y,im=frame(h)
         if im.size!=(2560,1600):
-            print('请使用 2560×1600')
+            print('游戏画面尺寸异常')
             active=None
             continue
         if not active:

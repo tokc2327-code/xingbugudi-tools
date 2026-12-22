@@ -164,3 +164,30 @@ assert t.select_tea(7,0,0,menu(0),soup=True)
 assert [a.args[3] for a in t.u.mouse_event.call_args_list]==[360,-360]
 assert t.click.call_count==1 and abs(t.click.call_args.args[2]-624)<=4
 print('Bidirectional search PASS')
+
+from layout import SIZES,View
+for width,height in SIZES:
+    view=View(-100,20,width,height)
+    def simulate(source,center=False):
+        w=round(height*1.6)
+        image=Image.new('RGB',(width,height))
+        content=source.resize((w,height))
+        if center:image.paste(content,((width-w)//2,0))
+        else:
+            image.paste(content.crop((0,0,w//2,height)))
+            image.paste(content.crop((w//2,0,w,height)),(width-w//2,0))
+        return view.normalize(image)
+
+    assert t.ready(simulate(screen2)) and t.allowed(simulate(screen2))
+    assert t.soup_ready(simulate(soup)) and t.soup_allowed(simulate(soup))
+    assert not t.allowed(simulate(partial)) and not t.soup_allowed(simulate(bad))
+    assert not t.allowed(simulate(sample))
+    assert t.skippable(simulate(animation)) and t.reward(simulate(receipt,True),True)
+    assert t.find_card(simulate(moved),t.bowl)==(192,624)
+    assert view.point(1180,1495)==(width//2-100,20+round(height*1475/1600))
+    assert view.point(2200,1515)==(width-100-round(height*260/1600),20+round(height*1495/1600))
+    assert view.point(330,740)==(round(height*430/1600)-100,20+round(height*720/1600))
+    print('Layout PASS',width,height)
+try:View(0,0,1366,768)
+except ValueError:pass
+else:raise AssertionError('Unexpected resolution')
