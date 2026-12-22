@@ -26,7 +26,7 @@ def ready(im):
 
 
 atlas=Image.open(root/'flowers.png').convert('RGB')
-flowers=[atlas.crop((x,y,x+80,y+80)).resize((32,32)) for y in range(0,1360,80) for x in range(0,320,80)]
+flowers=[atlas.crop((x,y,x+80,y+80)).resize((32,32)) for y in range(0,atlas.height,80) for x in range(0,320,80) if y<1360 or x<160]
 
 def gray(im,x,y,r):
     import math

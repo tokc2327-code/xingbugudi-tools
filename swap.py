@@ -41,6 +41,29 @@ def selected_fruit(im):
             if marked(im,x,y) and t.error(im.crop((x-33,y-27,x+33,y+35)).convert('RGB'),icon)<32:
                 return x,y
 
+def ink(patch):
+    return {(n%patch.width,n//patch.width) for n,(r,g,b) in enumerate(zip(*[iter(patch.convert('RGB').tobytes())]*3))
+            if abs(r-88)<21 and abs(g-66)<21 and abs(b-38)<23}
+
+numbers=load('quantities')
+glyphs={i+2:ink(numbers.crop((i*18,0,i*18+18,26))) for i in range(8)}
+
+def stock(im,x,y):
+    # Two digits occupy both ends of the label. A single copy has no numeral.
+    pixels=ink(im.crop((x+20,y+18,x+54,y+49)))
+    if not pixels:return 1
+    if sum(px>=25 for px,py in pixels)>=12 and sum(px<=12 for px,py in pixels)>=28:
+        return 10  # lower bound
+    if sum(px>=18 for px,py in pixels)<20:return 1
+    best=(0,0)
+    for dx in range(8,13):
+        for dy in range(-2,7):
+            local={(a-dx,b-dy) for a,b in pixels if dx<=a<dx+18 and dy<=b<dy+26}
+            for digit,template in glyphs.items():
+                score=2*len(local & template)/(len(local)+len(template))
+                best=max(best,(score,digit))
+    return best[1] if best[0]>=.69 else 0
+
 def candidates(im):
     if not in_flowers(im):return []
     found=[]
@@ -74,7 +97,7 @@ def partial_mark(im):
     for x in columns:
         for y in range(322,1408,2):
             r,g,b=im.getpixel((x+12,y-46))[:3]
-            if r<230 or g>175 or b>135:continue
+            if r<190 or g>175 or b>135:continue
             if not marked(im,x,y):continue
             if t.error(im.crop((x-33,y-22,x+33,y+26)).convert('RGB'),icon)<30:
                 return x,y
@@ -145,7 +168,9 @@ def replace(h,log=print):
                     if vacant(im):break
                     if not active(im) or not marked(im,a,b):break
                     im=tap(a+26,b-46)
-                break
+                if vacant(im):break
+                if not partial(im):raise ValueError('未确认剩余花')
+                continue
             im,moved=move(im,-120)
             if not moved:break
         if not vacant(im):raise ValueError('未找到上槽余花')
@@ -160,6 +185,7 @@ def replace(h,log=print):
         for x,y,i in candidates(im):
             if any(t.error(t.flowers[i],t.flowers[j])<12 for j in tried):continue
             if not t.gray(im,x,y,50) or marked(im,x,y):continue
+            if stock(im,x,y)<5:continue
             log('尝试灰底花',i,x,y)
             for k in range(5):
                 if not active(im) or not in_flowers(im):raise ValueError('槽位变化')
@@ -181,4 +207,7 @@ def replace(h,log=print):
         im,moved=move(im,-120)
         if not moved:break
     raise ValueError('没有找到够五份的已识别灰底花')
+
+
+
 
