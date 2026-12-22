@@ -220,9 +220,21 @@ target=Image.open(root/'receipt.png').convert('L')
 reward_title=Image.open(root/'reward.png').convert('L')
 continue_text=Image.open(root/'continue.png').convert('L')
 drink=Image.open(root/'drink.png').convert('RGB')
+soup_icons=[Image.open(root/name).convert('RGB') for name in ('soup-normal.png','soup-gold.png')]
+
+def soup_row(a):
+    # Accept only a complete five-item row; its order can vary.
+    for x in (221,302,383,464,545):
+        icon=a.crop((x-25,202,x+25,246))
+        if min(error(icon,ref) for ref in soup_icons)>22:
+            return False
+    return True
+
 def reward(im,soup=False):
-    a=im.info.get('reward_frame',im).resize((768,480)).convert('RGB')
+    src=im.info.get('reward_frame',im)
+    a=src.resize((768,round(src.height*768/src.width))).convert('RGB')
     if not matches(a.crop((346,110,422,135)).convert('L'),reward_title):return False
+    if soup and soup_row(a):return True
     if not matches(a.crop((355,437,413,451)).convert('L'),continue_text):return False
     if soup:return True  # generic reward dialog during a confirmed soup cook
     return sum(error(a.crop((361+d,205,406+d,244)),drink)<32 for d in (-162,-81,0,81,162))>=3
@@ -289,7 +301,8 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
         h=u.GetForegroundWindow()
         now=time.monotonic()
         if active and (120 in keys or active!=h or now>deadline):
-            print('手动停止、窗口切换或等待超时。已确认菜品结算',count,'次')
+            reason='手动停止' if 120 in keys else '已切离游戏' if active!=h else '等待菜谱返回超时' if collected else '等待烹饪结算超时' if cooking else '等待下次烹饪超时'
+            print(reason,'已完成',count,'次')
             active=None
             continue
         if 120 in keys or not h or h!=u.FindWindowW(None,'星布谷地'): continue
@@ -334,7 +347,12 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
                 time.sleep(2)
                 continue
             if reward(im,soup):
+                if reward_clicks>=3:
+                    print('奖励页未关闭，请手动确认')
+                    return
                 if not click(h,x+1280,y+1475): return
+                reward_clicks+=1
+                if not collected:deadline=now+30
                 collected=True
                 print('获得菜品，等待返回')
                 time.sleep(2)
@@ -371,6 +389,7 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
             continue
         print('已点击第',count+1,'次，等待结算')
         cooking=True
+        reward_clicks=0
         skipped=gold=collected=confirmed=False
         deadline=now+120
 

@@ -191,3 +191,29 @@ for width,height in SIZES:
 try:View(0,0,1366,768)
 except ValueError:pass
 else:raise AssertionError('Unexpected resolution')
+
+# Captured 2 gold + 3 normal soup rewards, without a visible continue prompt.
+mixed=Image.open(t.root/'test-gold-soup.png').convert('RGB')
+assert t.reward(mixed,True) and not t.reward(mixed,False)
+for box in ((346,110,422,135),(196,202,246,246),(520,202,570,246)):
+    missing=mixed.copy()
+    missing.paste('black',box)
+    assert not t.reward(missing,True)
+full=Image.new('RGB',(768,480))
+full.paste(mixed)
+for width,height in SIZES:
+    view=View(0,0,width,height)
+    assert t.reward(simulate(full,True),True)
+for n in range(6):
+    row=mixed.copy()
+    for i,x in enumerate((221,302,383,464,545)):
+        row.paste(t.soup_icons[int(i<n)],(x-25,202))
+    assert t.reward(row,True)
+t.u.GetForegroundWindow.return_value=t.u.FindWindowW.return_value=7
+t.time.monotonic.side_effect=iter(range(100))
+t.click=Mock(return_value=True)
+frames=iter([soup,full.resize(soup.size),soup,soup,receipt,soup])
+t.frame=lambda h:(0,0,next(frames))
+t.main(2,soup=True)
+assert [c.args for c in t.click.call_args_list]==[(7,2300,1495),(7,1280,1475)]*2
+print('Mixed gold soup PASS')

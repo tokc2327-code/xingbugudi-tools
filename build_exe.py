@@ -1,6 +1,6 @@
 from pathlib import Path
 import subprocess,sys
-assets='alltab bowl continue cup done drink emptytop fish-special five flowers fruit goldtext minusmark quantities receipt reward skip soup-slots soup soupname start tabflower tabs tea teacup yunguo'.split()
+assets='alltab bowl continue cup done drink emptytop fish-special five flowers fruit goldtext minusmark quantities receipt reward skip soup-normal soup-gold soup-slots soup soupname start tabflower tabs tea teacup yunguo'.split()
 files=[n+'.png' for n in assets]+['teacup.ico']
 args=['--onefile','--windowed','--clean','--noconfirm','--icon=teacup.ico','--name=云果烹饪助手']
 for f in files:
