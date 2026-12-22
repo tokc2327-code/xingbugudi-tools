@@ -22,7 +22,16 @@ def matches(a,b):
     return ImageStat.Stat(a).stddev[0] > 25 and ImageStat.Stat(ImageChops.difference(a,b)).mean[0] < 23
 
 def ready(im):
-    return all(matches(crop(im,b,r.size),r) for b,r in zip(boxes,refs))
+    return all(any(matches(crop(im,(b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy),r.size),r) for dx in (0,4,-2) for dy in (0,6,-2)) for b,r in zip(boxes,refs))
+
+
+def allowed(im):
+    if im.size!=(2560,1600): return False
+    with Image.open(root/'pair.png') as ref:
+        current=im.crop((2310,630,2520,990)).resize(ref.size).convert('RGB')
+        diff=ImageChops.difference(current,ref.convert('RGB'))
+        return all(max(ImageStat.Stat(diff.crop(box)).mean)<6 for box in
+                   [(24,20,66,65),(24,113,66,158),(64,61,93,76),(64,154,93,169)])
 
 def frame(h):
     r,p = w.RECT(),w.POINT()
@@ -39,111 +48,89 @@ def click(h,x,y):
         return not down(120) and u.GetForegroundWindow()==h and u.GetAncestor(u.WindowFromPoint(p),2)==h
     if not safe() or not u.SetCursorPos(x,y):
         return False
-    time.sleep(.055)
+    time.sleep(.16)
     if not safe():
         return False
     u.mouse_event(2,0,0,0,0)
     try:
-        time.sleep(.055)
+        time.sleep(.16)
     finally:
         u.mouse_event(4,0,0,0,0)
     return True
 
+
+result=Image.open(root/'done.png').convert('L')
+
+def finished(im):
+    patch=im.crop((83,1103,440,1173)).resize(result.size).convert('L')
+    return matches(patch,result)
+
 def main():
-    print('和煦花果茶  |  保持游戏在前台，窗口比例与截图一致')
-    print('F6 只检测   F7 学习鼠标指向的提示或收菜按钮   F8 开始   F9 停止   F10 退出')
-    print('学习时请指向有明显图案的中心，位置固定才有效。F5 清空本次学习。')
-    limit=int(input('最多启动几锅？回车默认 1，沿用游戏内份数 > ') or 1)
-    if limit<1:
-        return
-    rules=[]
+    print('和煦花果茶 | 2560×1600 | 仅当前白、黄两种灰底花')
+    print('选好花茶后 F6 检查，F8 开始，F9 停止，F10 退出。F3/F4 打开上/下选材。')
+    limit=int(input('最多几锅？每锅沿用游戏数量，默认 1 > ') or 1)
+    if limit<1: return
+    active=None
     prev=set()
-    h=None
     while True:
-        time.sleep(.08)
-        keys={i for i in range(116,122) if down(i)}
+        time.sleep(.07)
+        keys={k for k in (114,115,117,119,120,121) if down(k)}
         pressed=keys-prev
         prev=keys
-        fg=u.GetForegroundWindow()
-        if 121 in keys:
-            return
-        if 120 in keys or (h and fg!=h):
-            if h:
-                print('已停止')
-            h=None
-            continue
-        if not h:
-            if 116 in pressed:
-                rules.clear()
-                print('已清空')
-            if not fg or not pressed.intersection((117,118,119)):
-                continue
-            x,y,im=frame(fg)
-            if 118 in pressed:
-                p=w.POINT()
-                u.GetCursorPos(c.byref(p))
-                a,b=round((p.x-x)*2547/im.width),round((p.y-y)*1588/im.height)
-                box=(a-58,b-40,a+58,b+40)
-                ref=crop(im,box,(58,40))
-                if ready(im) or not (58<a<2489 and 40<b<1548) or not matches(ref,ref):
-                    print('未记录，请选烹饪中的清晰图标')
-                    continue
-                rules.append((fg,box,ref,a,b))
-                print('已学习',len(rules),a,b)
-                continue
-            if not ready(im):
-                print('未识别菜名和开始按钮，请检查窗口比例、遮挡和菜谱')
-                continue
-            print('识别成功')
-            if 119 not in pressed:
-                continue
-            h=fg
-            count=0
-            away=False
-            last=None
-            until=0
-            deadline=time.monotonic()+120
+        if 121 in keys: return
+        h=u.GetForegroundWindow()
         now=time.monotonic()
-        if now>deadline:
-            print('等待超时，已停止')
-            h=None
+        if active and (120 in keys or active!=h or now>deadline):
+            print('手动停止、窗口切换或等待超时。已确认花茶结算',count,'锅')
+            active=None
             continue
-        if now<until:
-            continue
+        if 120 in keys or not h or h!=u.FindWindowW(None,'星布谷地'): continue
+        if not active and not pressed: continue
         x,y,im=frame(h)
-        if ready(im):
-            if count and not away:
+        if im.size!=(2560,1600):
+            print('请使用 2560×1600')
+            active=None
+            continue
+        if not active:
+            if not ready(im):
+                print('请先选中和煦花果茶')
                 continue
-            if count>=limit:
-                print('已回到菜谱，停止')
-                h=None
+            if pressed.intersection((114,115)):
+                click(h,x+2456,y+(677 if 114 in pressed else 863))
                 continue
-            a,b=2290,1488
-            count+=1
-            away=False
-            last=None
-            print('尝试启动第',count,'锅')
-        else:
-            if not count:
-                h=None
+            if not allowed(im):
+                print('花材与核验过的灰底花不一致，停止')
                 continue
-            away=True
-            found=next((i for i,(win,box,ref,_,_) in enumerate(rules)
-                        if win==h and matches(crop(im,box,ref.size),ref)),None)
-            if found is None or found==last:
-                last=found
-                continue
-            last=found
-            a,b=rules[found][-2:]
-            print('匹配提示',found+1)
-        if not click(h,x+round(a*im.width/2547),y+round(b*im.height/1588)):
-            print('取消点击，已停止')
-            h=None
-        elif not rules and count>=limit:
-            print('已发送开始点击，未学习后续操作，停止')
-            h=None
-        until=now+.65
+            print('配方和两种灰底花匹配')
+            if 119 not in pressed: continue
+            active=h
+            deadline=now+30
+            count=0
+            cooking=False
+        if cooking:
+            if finished(im):
+                count+=1
+                print('识别到花茶结算',count,'/',limit)
+                cooking=False
+                deadline=now+90
+                if count>=limit:
+                    active=None
+                    print('已达到上限')
+            continue
+        if not ready(im): continue
+        if not allowed(im):
+            print('花材变化，停止')
+            active=None
+            continue
+        if not click(h,x+2300,y+1495):
+            print('未能点击，停止')
+            active=None
+            continue
+        print('已点击第',count+1,'锅，等待结算')
+        cooking=True
         deadline=now+120
 
 if __name__=='__main__':
     main()
+
+

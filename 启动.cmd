@@ -1,4 +1,3 @@
 @echo off
 cd /d "%~dp0"
-python -X utf8 tea.py
-pause
+powershell.exe -NoProfile -Command "Start-Process -FilePath 'C:\Users\xxc\AppData\Local\Programs\Python\Python313\python.exe' -WorkingDirectory (Get-Location).Path -ArgumentList '-X utf8 tea.py' -Verb RunAs"
