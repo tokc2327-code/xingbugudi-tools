@@ -4,7 +4,7 @@ import datetime as dt
 from queue import Queue
 from threading import Event, Thread
 import tkinter as tk
-from tkinter import ttk, messagebox, simpledialog
+from tkinter import ttk, messagebox
 from PIL import ImageTk, Image
 import tea as t
 import skin
@@ -65,19 +65,32 @@ class Panel:
         self.view.pack()
         self.item=self.view.create_image(0,0,anchor='nw')
         self.state=dict(n=1,soup=False,swap=True,skip=True,busy=False,done=0,hot='',status='就绪，请先打开游戏菜谱')
-        self.controls={'tea':(40,118,238,223),'soup':(249,118,447,223),'quantity':(278,236,438,278),'minus':(55,287,108,338),'plus':(379,287,432,338),
+        self.controls={'tea':(40,118,238,223),'soup':(249,118,447,223),'quantity':(51,233,133,276),'minus':(55,287,108,338),'plus':(379,287,432,338),
                        'swap':(46,376,440,451),'skip':(46,456,440,532),
                        'records':(773,15,974,72),'stop':(502,555,651,624),'start':(668,555,974,624)}
         for j,n in enumerate((1,5,10,20)):self.controls[str(n)]=(116+64*j,291,174+64*j,333)
+        self.value=tk.StringVar(value='1')
+        self.entry=tk.Entry(self.view,textvariable=self.value,justify='center',relief='flat',bd=0,
+            bg='#fffefa',fg=skin.brown,font=('Microsoft YaHei UI',-round(22*self.scale),'bold'),
+            validate='key',validatecommand=(win.register(lambda v:v=='' or (v.isascii() and v.isdigit() and len(v)<=3)),'%P'))
+        self.entry.place(x=round(57*self.scale),y=round(238*self.scale),width=round(70*self.scale),height=round(33*self.scale))
+        self.value.trace_add('write',self.edited)
+        self.entry.bind('<Return>',lambda e:self.view.focus_set())
+        self.entry.bind('<FocusIn>',lambda e:self.entry.after_idle(lambda:self.entry.selection_range(0,'end')))
         self.view.bind('<Motion>',self.hover)
         self.view.bind('<Leave>',lambda e:self.hot(''))
         self.view.bind('<Button-1>',lambda e:self.action(self.which(e)))
         win.bind('<F9>',lambda e:self.action('stop'))
-        win.bind('<Left>',lambda e:self.action('minus'))
-        win.bind('<Right>',lambda e:self.action('plus'))
+        win.bind('<Left>',lambda e:None if e.widget==self.entry else self.action('minus'))
+        win.bind('<Right>',lambda e:None if e.widget==self.entry else self.action('plus'))
         win.protocol('WM_DELETE_WINDOW',self.close)
         self.paint()
         win.after(120,self.poll)
+    def edited(self,*_):
+        if self.state['busy']:return
+        val=int(self.value.get() or 0)
+        self.state.update(n=val,done=0,error=not val,status='请输入 1～999 次' if not val else '已设置 '+str(val)+' 次，共 '+str(val*5)+' 份')
+        self.view.after_idle(self.paint)
     def paint(self):
         self.photo=ImageTk.PhotoImage(skin.draw(self.state,self.scale))
         self.view.itemconfig(self.item,image=self.photo)
@@ -99,22 +112,21 @@ class Panel:
         elif s['busy']:return
         elif key in ('tea','soup'):
             s.update(soup=key=='soup',done=0,status='已选时鱼汤' if key=='soup' else '已选和煦花果茶',error=False)
-        elif key=='quantity':
-            val=simpledialog.askinteger('计划锅数','输入锅数（1～99）',parent=self.win,initialvalue=s['n'],minvalue=1,maxvalue=99)
-            if val is None:return
-            s.update(n=val,done=0,status='就绪，请先打开游戏菜谱',error=False)
+        elif key=='quantity':self.entry.focus_set()
         elif key=='records':
             self.history()
             return
         elif key in ('swap','skip'):s[key]=not s[key]
         elif key=='start':
+            if not 1<=s['n']<=999:return
             cancel.clear()
+            self.entry.config(state='readonly')
             s.update(busy=True,done=0,status='正在切换至游戏',error=False,hot='')
             self.win.iconify()
             Thread(target=worker,args=(s['n'],s['swap'] and not s['soup'],s['skip'],s['soup']),daemon=True).start()
         elif key in ('minus','plus') or key.isdecimal():
             val=int(key) if key.isdecimal() else s['n']+(1 if key=='plus' else -1)
-            s.update(n=max(1,min(99,val)),done=0,status='就绪，请先打开游戏菜谱',error=False)
+            self.value.set(str(max(1,min(999,val))))
         self.paint()
     def history(self):
         dlg=tk.Toplevel(self.win)
@@ -124,7 +136,7 @@ class Panel:
         dlg.grab_set()
         tk.Label(dlg,text='烹饪记录',font=('Microsoft YaHei UI',17,'bold'),fg=skin.brown,bg=skin.cream).pack(anchor='w',padx=20,pady=14)
         rows=history_rows()
-        table=ttk.Treeview(dlg,columns=('时间','来源','已结算锅数','说明'),show='headings',height=15)
+        table=ttk.Treeview(dlg,columns=('时间','来源','已结算次数','说明'),show='headings',height=15)
         for col,width in zip(table['columns'],(160,80,110,360)):
             table.heading(col,text=col)
             table.column(col,width=width,anchor='center')
@@ -138,6 +150,7 @@ class Panel:
             msg=events.get()
             if msg is None:
                 s['busy']=False
+                self.entry.config(state='normal')
                 if cancel.is_set():s['status']='已手动停止'
                 s['error']=s['done']<s['n']
                 self.win.deiconify()
@@ -159,5 +172,6 @@ if __name__=='__main__':
     root=tk.Tk()
     Panel(root)
     root.mainloop()
+
 
 

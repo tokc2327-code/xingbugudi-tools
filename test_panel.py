@@ -15,15 +15,20 @@ with tempfile.TemporaryDirectory() as tmp:
         ui.action(k)
     press('minus')
     assert ui.state['n']==1
-    with patch.object(p.simpledialog,'askinteger',return_value=37):
-        press('quantity')
-        assert ui.state['n']==37
+    ui.entry.delete(0,'end')
+    ui.entry.insert(0,'37')
+    assert ui.state['n']==37
+    ui.entry.insert('end','a')
+    assert ui.state['n']==37
+    ui.entry.delete(0,'end')
+    press('start')
+    assert not ui.state['busy']
     press('20')
     press('plus')
     assert ui.state['n']==21
-    ui.state['n']=99
+    ui.value.set('999')
     press('plus')
-    assert ui.state['n']==99
+    assert ui.state['n']==999
     press('10')
     press('soup')
     assert ui.state['soup'] and not ui.which(Mock(x=410*ui.scale,y=415*ui.scale))
@@ -47,5 +52,6 @@ with tempfile.TemporaryDirectory() as tmp:
     assert any(isinstance(c,p.tk.Toplevel) for c in root.winfo_children())
     root.destroy()
 print('Panel PASS')
+
 
 

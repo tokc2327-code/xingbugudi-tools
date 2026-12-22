@@ -149,3 +149,6 @@ with patch('swap.replace') as replace:
     replace.assert_not_called()
 assert [c.args for c in t.click.call_args_list]==[(7,2300,1495),(7,1280,1475)]
 print('Soup cycle PASS')
+special=t.Image.new('RGB',screen.size)
+special.paste(t.fish_special.resize((450,247)),(77,60))
+assert t.soup_special(special) and not t.soup_special(soup)

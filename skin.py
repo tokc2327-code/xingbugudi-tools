@@ -75,14 +75,16 @@ def draw(state,scale=1):
         ImageDraw.Draw(mask).ellipse((0,0,143,143),255)
         im.paste(icon,xy(left+10,135),mask)
         text(left+88,157,name,18)
-        text(left+88,186,'每锅 5 份',14,muted)
+        text(left+88,186,'每次 5 份',14,muted)
         if chosen:
             circle(left+180,133,12,'#84a342')
             line([(left+174,133),(left+178,137),(left+185,129)],cream,3)
 
-    text(53,256,'计划锅数',21)
-    box(286,237,436,275,'#ffe49a' if hot=='quantity' else '#faedc7',19)
-    text(424,256,str(state['n'])+' 锅  ·  '+str(state['n']*5)+' 份',17,'#966017',True,'rm')
+    box(51,233,133,276,'#dfa13d',12)
+    box(53,235,131,274,'#fffefa',10)
+    text(92,253,state['n'] or '',22,brown,True,'mm')
+    text(144,253,'次（每次 5 份）',18)
+    text(431,253,'共 '+str(state['n']*5)+' 份',18,'#966017',True,'rm')
     box(51,282,436,341,'#e9dfc0',29)
     for x,k in [(81,'minus'),(406,'plus')]:
         circle(x,312,23,'#ffda74' if hot==k else cream)
@@ -122,7 +124,7 @@ def draw(state,scale=1):
     box(502,449,974,536,'#322b26e6',25)
     circle(531,476,7,'#b5df67' if not state.get('error') else '#ffa977')
     text(549,475,state['status'][:19],16,cream)
-    text(951,475,str(state['done'])+' / '+str(state['n'])+' 锅',15,yellow,True,'rm')
+    text(951,475,str(state['done'])+' / '+str(state['n'])+' 次',15,yellow,True,'rm')
     box(526,502,950,513,'#766654',6)
     if state['done']:box(526,502,526+424*min(1,state['done']/state['n']),513,yellow,6)
     box(502,561,651,624,'#463429',31)
@@ -135,6 +137,7 @@ def draw(state,scale=1):
     text(833,584,'烹饪中' if state['busy'] else '开始烹饪',26,brown,True,'mm')
     star(946,580,11,cream)
     return im.resize((int(W*scale),int(H*scale)),Image.Resampling.LANCZOS)
+
 
 
 

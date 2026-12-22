@@ -198,6 +198,11 @@ def check_materials(h,im,auto_replace):
         return False
     return ready(im) and allowed(im)
 
+fish_special=Image.open(root/'fish-special.png').convert('L')
+def soup_special(im):
+    a=im.crop((77,60,527,307)).resize(fish_special.size).convert('L')
+    return all(matches(a.crop(box),fish_special.crop(box)) for box in ((0,0,100,22),(0,54,135,74)))
+
 def soup_allowed(im):
     if im.size!=(2560,1600):return False
     for i,y in enumerate((725,911)):
@@ -220,7 +225,7 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
 
     print(dish+' | 2560×1600')
     print('打开菜谱后 F6 检查，F8 自动选菜并开始，F9 停止，F10 退出。F3/F4 打开上/下选材。')
-    limit=batch or int(input('最多几锅？每锅沿用游戏数量，默认 1 > ') or 1)
+    limit=batch or int(input('最多几次？每次沿用游戏数量，默认 1 > ') or 1)
     if limit<1: return
     active=None
     prev=set()
@@ -241,7 +246,7 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
         h=u.GetForegroundWindow()
         now=time.monotonic()
         if active and (120 in keys or active!=h or now>deadline):
-            print('手动停止、窗口切换或等待超时。已确认菜品结算',count,'锅')
+            print('手动停止、窗口切换或等待超时。已确认菜品结算',count,'次')
             active=None
             continue
         if 120 in keys or not h or h!=u.FindWindowW(None,'星布谷地'): continue
@@ -274,6 +279,11 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
             count=0
             cooking=False
         if cooking:
+            if soup and soup_special(im):
+                if not click(h,x+1340,y+1320):return
+                print('时鱼汤特殊结算，等待奖励')
+                time.sleep(2)
+                continue
             if not soup and feast(im):
                 if not click(h,x+1340,y+1320): return
                 gold=True
@@ -303,7 +313,7 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
                 deadline=now+90
                 if count>=limit:
                     active=None
-                    print('已确认结算',count,'锅，任务完成')
+                    print('已确认结算',count,'次，任务完成')
             continue
         if not selected(im): continue
         if not eligible(im) and materials(h,im,auto_replace):
@@ -316,11 +326,12 @@ def main(batch=None,auto_replace=False,skip_animation=True,soup=False):
             print('未能点击，停止')
             active=None
             continue
-        print('已点击第',count+1,'锅，等待结算')
+        print('已点击第',count+1,'次，等待结算')
         cooking=True
         skipped=gold=collected=confirmed=False
         deadline=now+120
 
 if __name__=='__main__':
     main()
+
 
