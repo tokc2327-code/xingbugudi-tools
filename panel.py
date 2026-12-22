@@ -5,7 +5,7 @@ from queue import Queue
 from threading import Event, Thread
 import tkinter as tk
 from tkinter import ttk, messagebox
-from PIL import ImageTk, Image
+from PIL import ImageTk
 import tea as t
 import skin
 
@@ -86,8 +86,8 @@ class Panel:
         self.win=win
         win.title('云果烹饪助手  ·  和煦花果茶 / 时鱼汤')
         win.resizable(False,False)
-        self.icon=ImageTk.PhotoImage(Image.open(t.root/'teacup.png').resize((48,48)))
-        win.iconphoto(True,self.icon)
+        win.iconbitmap(default=str(t.root/'teacup.ico'))
+
         self.scale=min(1.5,win.winfo_screenwidth()/1060,(win.winfo_screenheight()-95)/650,
                        max(1,win.winfo_fpixels('1i')/96))
         w,h=int(1000*self.scale),int(650*self.scale)
@@ -200,6 +200,8 @@ class Panel:
         else:self.win.destroy()
 
 if __name__=='__main__':
+    import ctypes
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Xingbugudi.Yunguo.Cooking')
     root=tk.Tk()
     Panel(root)
     root.mainloop()
