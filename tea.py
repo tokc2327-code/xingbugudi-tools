@@ -25,13 +25,25 @@ def ready(im):
     return all(any(matches(crop(im,(b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy),r.size),r) for dx in (0,4,-2) for dy in (0,6,-2)) for b,r in zip(boxes,refs))
 
 
+atlas=Image.open(root/'flowers.png').convert('RGB')
+flowers=[atlas.crop((x,y,x+80,y+80)).resize((32,32)) for y in range(0,1360,80) for x in range(0,320,80)]
+
+def gray(im,x,y,r):
+    import math
+    colors=[im.getpixel((x+round(r*math.cos(i*.15708)),y+round(r*math.sin(i*.15708))))[:3] for i in range(40) if i not in (3,4,5,6,34,35,36,37)]
+    return sum(max(abs(a-b) for a,b in zip(rgb,(203,203,198)))<8 for rgb in colors)>=20
+
+def flower_id(im,x,y,r):
+    if not gray(im,x,y,r+10): return None
+    a=im.crop((x-r,y-r,x+r,y+r)).convert('RGB').resize((32,32))
+    score,index=min((error(a,f),i) for i,f in enumerate(flowers) if i>=3)
+    return index if score<23 else None
+
+counts=Image.open(root/'five.png').convert('RGB')
 def allowed(im):
     if im.size!=(2560,1600): return False
-    with Image.open(root/'pair.png') as ref:
-        current=im.crop((2310,630,2520,990)).resize(ref.size).convert('RGB')
-        diff=ImageChops.difference(current,ref.convert('RGB'))
-        return all(max(ImageStat.Stat(diff.crop(box)).mean)<6 for box in
-                   [(24,20,66,65),(24,113,66,158),(64,61,93,76),(64,154,93,169)])
+    if any(error(im.crop((2440,y,2490,y+24)).convert("RGB"),counts.crop((0,i*24,50,i*24+24)))>5 for i,y in enumerate((755,941))): return False
+    return all(flower_id(im,2412,y,44)!=None for y in (725,911))
 
 def frame(h):
     r,p = w.RECT(),w.POINT()
@@ -118,19 +130,27 @@ def select_tea(h,x,y,im):
         x,y,im=frame(h)
     return False
 
-def main():
-    print('和煦花果茶 | 2560×1600 | 仅当前白、黄两种灰底花')
+def main(batch=None):
+    print('和煦花果茶 | 2560×1600 | 仅已识别的灰底鲜花')
     print('打开菜谱后 F6 检查，F8 自动选茶并开始，F9 停止，F10 退出。F3/F4 打开上/下选材。')
-    limit=int(input('最多几锅？每锅沿用游戏数量，默认 1 > ') or 1)
+    limit=batch or int(input('最多几锅？每锅沿用游戏数量，默认 1 > ') or 1)
     if limit<1: return
     active=None
     prev=set()
+    first=True
     while True:
         time.sleep(.07)
         keys={k for k in (114,115,117,119,120,121) if down(k)}
+        if batch:
+            if not first and not active: return
+            keys=keys.intersection({120,121})
+            if first: keys.add(119)
+            first=False
         pressed=keys-prev
         prev=keys
-        if 121 in keys: return
+        if 121 in keys or (batch and 120 in keys):
+            print('已停止')
+            return
         h=u.GetForegroundWindow()
         now=time.monotonic()
         if active and (120 in keys or active!=h or now>deadline):
@@ -157,7 +177,7 @@ def main():
                 click(h,x+2456,y+(677 if 114 in pressed else 863))
                 continue
             if not allowed(im):
-                print('花材与核验过的灰底花不一致，停止')
+                print('请确认两个槽均为已识别灰底花且都是 5/5')
                 continue
             print('配方和两种灰底花匹配')
             if 119 not in pressed: continue
@@ -182,7 +202,7 @@ def main():
                 deadline=now+90
                 if count>=limit:
                     active=None
-                    print('已达到上限')
+                    print('已确认结算',count,'锅，任务完成')
             continue
         if not ready(im): continue
         if not allowed(im):
@@ -200,6 +220,9 @@ def main():
 
 if __name__=='__main__':
     main()
+
+
+
 
 
 

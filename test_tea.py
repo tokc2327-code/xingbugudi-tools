@@ -15,6 +15,8 @@ frames=iter([im,im,im,blank,im,im,blank,im])
 real=t.Image.open(t.root/'pair.png')
 screen=t.Image.new('RGB',(2560,1600))
 screen.paste(real.resize((210,360)),(2310,630))
+for i,y in enumerate((755,941)):
+    screen.paste(t.counts.crop((0,i*24,50,i*24+24)),(2440,y))
 assert t.allowed(screen)
 for y in (690,876):
     wrong=screen.copy()
@@ -81,3 +83,18 @@ nav([menu(0,True),menu(0)],False,1)
 nav([screen],False,0)
 nav([menu(0)]*9,False,0)
 print('Navigation PASS')
+
+partial=screen2.copy()
+partial.paste('white',(2440,941,2490,965))
+run([partial],0)
+for idx in (8,12,26,31,48,60):
+    sample=screen2.copy()
+    sample.paste(t.flowers[idx].resize((88,88)),(2368,681))
+    sample.paste(t.counts.crop((0,0,50,24)),(2440,755))
+    assert t.allowed(sample)
+for color in ('blue','purple','gold'):
+    sample=screen2.copy()
+    sample.paste(color,(2348,661,2476,789))
+    assert not t.allowed(sample)
+print('Flower checks PASS')
+
